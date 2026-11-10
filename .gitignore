@@ -17,3 +17,6 @@ prototype/server/node_modules/
 .claude/
 *.tsbuildinfo
 .DS_Store
+
+# App Factory is its own repository, cloned into app-factory/ beside AdForge
+app-factory/

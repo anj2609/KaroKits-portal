@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { isAdSlot } from "@/lib/format";
 import { useLoad } from "@/lib/hooks";
 import type { Application, Creative, Placement, WorkspaceCard } from "@/lib/types";
-import AdEditor, { sameSpot, spotOf, type Spot } from "@/components/AdEditor";
+import AdEditor, { replaces, sameSpot, spotOf, type Spot } from "@/components/AdEditor";
 import CreativePicker from "@/components/CreativePicker";
 import { Badge, Button, Card, Empty, ErrorNote, Modal, OnTopFrame, PageHeader, RenderFrame, Spinner, useToast } from "@/components/ui";
 
@@ -27,7 +27,8 @@ function ChooseAd({ card, onClose, onDone }: { card: WorkspaceCard; onClose: () 
   const toast = useToast();
   const p = card.placement;
   const [picked, setPicked] = useState<Creative | null>(null);
-  const [spot, setSpot] = useState<Spot>(spotOf(p.render));
+  // a new ad replaces the picture unless you choose otherwise; changing an ad keeps how the current one is shown
+  const [spot, setSpot] = useState<Spot>(card.effective ? spotOf(p.render) : { ...spotOf(p.render), ad_position: "replace", ad_area: "whole" });
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   async function confirm() {
@@ -40,7 +41,7 @@ function ChooseAd({ card, onClose, onDone }: { card: WorkspaceCard; onClose: () 
     } catch (e) { setErr(e); setBusy(false); }
   }
   return (
-    <Modal title={`Put an ad on “${p.name}”`} wide onClose={onClose}
+    <Modal title={`Choose the picture for “${p.name}”`} wide onClose={onClose}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!picked || busy} onClick={confirm}>{busy ? "Saving…" : "Show this ad"}</Button></>}>
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <CreativePicker placementId={isAdSlot(p) ? undefined : p.id} selected={picked?.id ?? null} onSelect={setPicked} />
@@ -94,7 +95,7 @@ export default function Workspace() {
   return (
     <>
       <div className="mb-2 text-sm text-muted"><Link href="/applications" className="hover:underline">Apps</Link> / <Link href={`/applications/${app.id}`} className="hover:underline">{app.name}</Link> / Ads on pictures</div>
-      <PageHeader title="Put ads on pictures" subtitle="The ad is drawn on top of the picture. Changes reach open apps within seconds."
+      <PageHeader title="Put ads on pictures" subtitle="An ad replaces the app's picture, or sits on top of it. Every picture you upload stays in Ads to choose again. Changes reach open apps within seconds."
         actions={can("admin") && (app.ads_enabled ? <Button variant="danger" onClick={() => setAds(false)}><OctagonX size={15} />Stop all ads</Button>
           : <Button variant="primary" onClick={() => setAds(true)}>Turn ads back on</Button>)} />
       {!app.ads_enabled && <div className="mb-4 rounded-lg bg-bad-soft px-4 py-2.5 text-sm text-bad"><b>All ads are stopped in {app.name}.</b> Your choices below are kept for when you turn ads back on.</div>}
@@ -112,10 +113,10 @@ export default function Workspace() {
                     : waiting ? <Badge status="pending" label={NOT_SHOWING[c.status] ?? "Ad not showing"} /> : <Badge status="fallback" label="No ad" />}
                 </div>
                 <WithAd p={p} ad={live?.creative} empty="The app's picture" />
-                {live && <div className="mt-2 truncate text-sm">Ad: <b>{live.creative.name}</b></div>}
+                {live && <div className="mt-2 truncate text-sm">{replaces(p.render) ? "Replaced by" : "Ad on top"}: <b>{live.creative.name}</b></div>}
                 {can("admin") && <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
                   <Button size="sm" variant="primary" onClick={() => setModal({ kind: "choose", card: c })}>{live ? "Change ad" : "Put an ad on it"}</Button>
-                  {live && isAdSlot(p) && <Button size="sm" onClick={() => setModal({ kind: "move", card: c })}><Move size={13} />Move or resize</Button>}
+                  {live && isAdSlot(p) && !replaces(p.render) && <Button size="sm" onClick={() => setModal({ kind: "move", card: c })}><Move size={13} />Move or resize</Button>}
                   {(live || waiting) && <Button size="sm" variant="danger" onClick={() => stopAd(c)}>Stop ad</Button>}
                 </div>}
               </Card>

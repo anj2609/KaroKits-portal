@@ -73,6 +73,11 @@ void main() {
       final safe = adRect(const Size(1200, 1500), wide, 'custom', 0.2, area: 'safe', x: 0.5, y: 1);
       expect(safe.bottom, 1050); // a cropped photo: the bottom of the always-visible band
     });
+    test('replace: the ad fills the whole picture, cropped to keep its shape', () {
+      expect(adRect(pic, wide, 'replace', 0.3), const Rect.fromLTWH(0, 0, 200, 100));
+      expect(coverSource(const Size(100, 100), pic), const Rect.fromLTWH(0, 25, 100, 50)); // a square ad loses its top and bottom
+      expect(coverSource(const Size(400, 100), pic), const Rect.fromLTWH(100, 0, 200, 100)); // a very wide one loses its sides
+    });
     test('a big ad shrinks to fit inside the picture, never stretched', () {
       final r = adRect(pic, const Size(100, 100), 'center', 1.0);
       expect(r.height, closeTo(88, 0.01));
@@ -91,6 +96,15 @@ void main() {
       expect(await pixel(drawn, 20, 20), blue); // the picture is still there everywhere else
       expect(await bundle.loadString('assets/data.json'), '{"a":1}');
       expect(bundle.hasAd(cup), isTrue);
+    });
+    test('replace: the app gets the ad instead of its picture, same size, none of the picture left', () async {
+      final photo = await solidPng(200, 100, blue), ad = await solidPng(50, 50, orange);
+      final bundle = AdForgeAssetBundle(FakeBundle({cup: photo}), {cup: AdOverlay(ad: ad, position: 'replace', size: 0.3, id: 'r')});
+      final drawn = await decodeImage(bytesOf(await bundle.load(cup)));
+      expect((drawn.width, drawn.height), (200, 100));
+      for (final (x, y) in [(1, 1), (100, 50), (198, 98), (1, 98)]) {
+        expect(await pixel(drawn, x, y), orange, reason: '($x, $y)');
+      }
     });
     test('rounded corners let the picture show through at the ad\'s corners', () async {
       final photo = await solidPng(200, 100, blue), ad = await solidPng(100, 100, orange);

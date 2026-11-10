@@ -139,6 +139,13 @@ def test_any_ad_goes_on_top_of_a_picture_where_you_choose(client, api, admin):
     for wrong in ({"ad_x": 1.5}, {"ad_radius": 0.8}, {"ad_size": 0.01}):
         assert client.patch(f"/api/v1/admin/placements/{pid}", headers=admin, json={"render": {**dragged, **wrong}}).status_code == 422
 
+    # the ad can also take the picture's place entirely; choosing another ad, or stopping, is the same as for ads on top
+    before = api.runtime(app).json()["config_version"]
+    assert client.patch(f"/api/v1/admin/placements/{pid}", headers=admin, json={"render": {"ad_position": "replace", "ad_radius": 0}}).status_code == 200
+    after = api.runtime(app).json()
+    assert after["placements"][0]["render"]["ad_position"] == "replace" and after["config_version"] > before
+    assert after["placements"][0]["creative"]["creative_id"] == opaque_wide_ad
+
 
 def test_stop_all_ads_and_resume(client, api, admin):
     app = api.app("cookwise", "CookWise", placements=[])

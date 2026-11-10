@@ -8,9 +8,11 @@ export type Spot = Pick<Render, "ad_position" | "ad_size" | "ad_x" | "ad_y" | "a
 export const spotOf = (r: Render | undefined): Spot =>
   ({ ad_position: r?.ad_position ?? "bottom_right", ad_size: r?.ad_size ?? 0.3, ad_x: r?.ad_x ?? 0.5, ad_y: r?.ad_y ?? 0.5, ad_radius: r?.ad_radius ?? 0, ad_area: r?.ad_area ?? "whole" });
 export const sameSpot = (a: Spot, b: Spot) => (Object.keys(a) as (keyof Spot)[]).every((k) => a[k] === b[k]);
+export const replaces = (s: Spot | Render | undefined) => s?.ad_position === "replace";
+const ON_TOP: Spot = { ad_position: "bottom_right", ad_size: 0.3, ad_x: 0.5, ad_y: 0.5, ad_radius: 0, ad_area: "whole" };
 
-/** The app's picture with the ad on top: drag the ad (or use the arrow keys) to move it, and the sliders for its size and corners.
- *  Everything is kept as shares of the picture, so it lands in the same place on every screen. */
+/** The ad either replaces the app's picture (filling it exactly), or sits on top of it: drag it (or use the arrow keys) to move
+ *  it, and the sliders for its size and corners. Everything is kept as shares of the picture, so every screen agrees. */
 export default function AdEditor({ p, ad, spot, onChange }: { p: Placement; ad: Creative; spot: Spot; onChange: (s: Spot) => void }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -38,8 +40,33 @@ export default function AdEditor({ p, ad, spot, onChange }: { p: Placement; ad: 
   const centre = () => ({ ad_area: "whole", ad_x: +((r.x + r.w / 2) / area.w).toFixed(4), ad_y: +((r.y + r.h / 2) / area.h).toFixed(4) });
   const width = r.w / area.w; // what the slider shows: how wide the ad really is, whichever way it was placed
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const replacing = replaces(spot);
+  const mode = (
+    <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="How the ad is shown">
+      {([["replace", "Replace the picture", "The ad takes its place"], ["top", "Show on top", "Move and size it"]] as const).map(([k, t, d]) => {
+        const on = (k === "replace") === replacing;
+        return <button key={k} type="button" role="radio" aria-checked={on}
+          onClick={() => !on && onChange(k === "replace" ? { ...spot, ad_position: "replace", ad_area: "whole" } : { ...ON_TOP, ad_radius: spot.ad_radius, ad_area: p.render?.ad_area === "safe" ? "safe" : "whole" })}
+          className={`rounded-lg border-2 px-3 py-2 text-left text-sm ${on ? "border-brand bg-brand-soft" : "border-line hover:border-muted"}`}>
+          <div className="font-medium">{t}</div><div className="text-xs text-muted">{d}</div></button>;
+      })}
+    </div>);
+  if (replacing) return (
+    <div>
+      {mode}
+      <div className="checker relative overflow-hidden rounded-lg border border-line" style={{ aspectRatio: `${w} / ${h}` }}>
+        {p.fallback_preview_url && <img src={p.fallback_preview_url} alt="" className="invisible absolute inset-0 h-full w-full" onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />}
+        <img src={ad.url} alt={ad.name} className="absolute inset-0 h-full w-full object-cover" style={adStyle({ x: 0, y: 0, w, h }, w, h, spot.ad_radius)} />
+      </div>
+      <p className="mt-1.5 text-center text-xs text-muted">The app shows this instead of its own picture, at the same size. If the shapes differ, the edges are trimmed.</p>
+      <label className="mt-3 flex items-center gap-3 text-sm"><span className="w-28 shrink-0">Rounded corners</span>
+        <input type="range" min={0} max={50} value={Math.round((spot.ad_radius ?? 0) * 100)} className="flex-1 accent-[rgb(var(--brand))]"
+          onChange={(e) => onChange({ ...spot, ad_radius: Number(e.target.value) / 100 })} aria-label="Rounded corners" />
+        <span className="w-10 text-right tabular-nums text-muted">{spot.ad_radius ? pct((spot.ad_radius ?? 0) * 2) : "None"}</span></label>
+    </div>);
   return (
     <div>
+      {mode}
       <div ref={box} className="checker relative select-none overflow-hidden rounded-lg border border-line" style={{ aspectRatio: `${w} / ${h}` }}>
         {p.fallback_preview_url ? <img src={p.fallback_preview_url} alt={p.name} draggable={false} className="absolute inset-0 h-full w-full" onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
           : <div className="grid h-full w-full place-items-center text-xs text-muted">The app's picture</div>}

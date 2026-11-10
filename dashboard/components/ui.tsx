@@ -141,9 +141,10 @@ export function OnTopFrame({ picture, ad, placement, label, empty, className }: 
   return (
     <figure className={className}>
       <div className="checker relative overflow-hidden rounded-lg border border-line" style={{ aspectRatio: `${w} / ${h}` }}>
-        {picture ? <img src={picture} alt={label ?? placement.name} className="absolute inset-0 h-full w-full" onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+        {picture ? <img src={picture} alt={label ?? placement.name} className={cx("absolute inset-0 h-full w-full", ad && rd.ad_position === "replace" && "invisible")}
+          onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
           : <div className="grid h-full w-full place-items-center p-2 text-center text-xs text-muted">{empty ?? "No preview"}</div>}
-        {ad && r && <img src={ad.url} alt="" className="absolute" style={adStyle(r, w, h, rd.ad_radius)} />}
+        {ad && r && <img src={ad.url} alt="" className="absolute" style={{ ...adStyle(r, w, h, rd.ad_radius), objectFit: rd.ad_position === "replace" ? "cover" : undefined }} />}
       </div>
       {label && <figcaption className="mt-1.5 text-center text-xs text-muted">{label}</figcaption>}
     </figure>

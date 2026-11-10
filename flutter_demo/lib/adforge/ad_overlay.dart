@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-/// An ad to draw on top of one of the app's pictures: the ad image, where it goes and how big it is.
+/// An ad for one of the app's pictures: the ad image, and whether it replaces the picture or where on top of it it goes.
 class AdOverlay {
   const AdOverlay({required this.ad, required this.position, required this.size, required this.id, this.area = 'whole',
       this.x = 0.5, this.y = 0.5, this.radius = 0});
@@ -9,7 +9,8 @@ class AdOverlay {
   /// The ad image as uploaded (already downloaded and checked against its published hash).
   final Uint8List ad;
 
-  /// top_left, top_right, bottom_left, bottom_right, center, bottom_strip, or custom (wherever it was dragged: [x], [y]).
+  /// replace (the ad takes the picture's place), or on top: top_left, top_right, bottom_left, bottom_right, center,
+  /// bottom_strip, or custom (wherever it was dragged: [x], [y]).
   final String position;
 
   /// custom: the ad's centre as a share of the picture's width and height. The ad is kept fully inside the picture.
@@ -39,6 +40,7 @@ ui.Rect safeArea(ui.Size picture) {
 /// Where the ad goes on a picture of [picture] size. The ad keeps its own shape and is never stretched.
 /// The dashboard preview uses the same rule.
 ui.Rect adRect(ui.Size picture, ui.Size ad, String position, double size, {String area = 'whole', double x = 0.5, double y = 0.5}) {
+  if (position == 'replace') return ui.Rect.fromLTWH(0, 0, picture.width, picture.height); // the whole picture, always
   if (area == 'safe' && picture.width > 0 && picture.height > 0) {
     final s = safeArea(picture);
     return adRect(s.size, ad, position, size, x: x, y: y).shift(s.topLeft);
@@ -86,12 +88,29 @@ Future<ui.Image> decodeImage(Uint8List bytes) async {
   return (await codec.getNextFrame()).image;
 }
 
-/// The picture with the ad drawn on top. Same pixel size as the picture, so the app's layout never moves.
+/// The part of [ad] that fills a [box] exactly while keeping the ad's shape: its centre, cropped at two edges.
+ui.Rect coverSource(ui.Size ad, ui.Size box) {
+  if (ad.width <= 0 || ad.height <= 0 || box.width <= 0 || box.height <= 0) return ui.Rect.zero;
+  final scale = box.width / ad.width > box.height / ad.height ? box.width / ad.width : box.height / ad.height;
+  final w = box.width / scale, h = box.height / scale;
+  return ui.Rect.fromLTWH((ad.width - w) / 2, (ad.height - h) / 2, w, h);
+}
+
+/// The picture with the ad: drawn on top of it, or, with position `replace`, in its place (the app's own picture is
+/// not drawn at all). Same pixel size as the picture either way, so the app's layout never moves.
 Future<ui.Image> drawOnTop(ui.Image picture, ui.Image ad, String position, double size,
     {String area = 'whole', double x = 0.5, double y = 0.5, double radius = 0}) async {
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder);
   final paint = ui.Paint()..filterQuality = ui.FilterQuality.medium;
+  final pw = picture.width.toDouble(), ph = picture.height.toDouble();
+  if (position == 'replace') {
+    final box = ui.Rect.fromLTWH(0, 0, pw, ph);
+    final corner = radius.clamp(0.0, 0.5) * box.shortestSide;
+    if (corner > 0) canvas.clipRRect(ui.RRect.fromRectAndRadius(box, ui.Radius.circular(corner)), doAntiAlias: true);
+    canvas.drawImageRect(ad, coverSource(ui.Size(ad.width.toDouble(), ad.height.toDouble()), box.size), box, paint);
+    return recorder.endRecording().toImage(picture.width, picture.height);
+  }
   canvas.drawImage(picture, ui.Offset.zero, paint);
   final dst = adRect(ui.Size(picture.width.toDouble(), picture.height.toDouble()), ui.Size(ad.width.toDouble(), ad.height.toDouble()), position, size,
       area: area, x: x, y: y);

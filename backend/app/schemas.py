@@ -114,9 +114,10 @@ class RenderSpec(BaseModel):
     max_width: int | None = Field(None, gt=0, le=10000)
     max_height: int | None = Field(None, gt=0, le=10000)
     corner_radius: float | None = Field(None, ge=0, le=500)
-    # Ad slots (pictures found in the app): where the ad sits on top of the picture, and how big it is
-    ad_position: Literal["top_left", "top_right", "bottom_left", "bottom_right", "center", "bottom_strip", "custom"] = Field(
-        "bottom_right", description="custom: wherever it was dragged to, see ad_x/ad_y")
+    # Ad slots (pictures found in the app): the ad replaces the picture, or sits on top of it at a spot and size
+    ad_position: Literal["replace", "top_left", "top_right", "bottom_left", "bottom_right", "center", "bottom_strip", "custom"] = Field(
+        "bottom_right", description="replace: the ad takes the picture's place, filling it exactly (cropped to keep its shape, never "
+                                    "stretched). custom: on top, wherever it was dragged to, see ad_x/ad_y")
     ad_size: float = Field(0.3, ge=0.05, le=1.0, description="Ad width as a share of the picture's width (bottom_strip: strip height as a share of its height)")
     ad_x: float = Field(0.5, ge=0, le=1, description="custom: the ad's centre, as a share of the picture's width (kept fully inside the picture)")
     ad_y: float = Field(0.5, ge=0, le=1, description="custom: the ad's centre, as a share of the picture's height")

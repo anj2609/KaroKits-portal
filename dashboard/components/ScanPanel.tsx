@@ -10,7 +10,9 @@ import { Button, Card, ErrorNote, Spinner, cx, useToast } from "./ui";
 
 const usable = (a: ScanAsset) => a.replaceable && !a.slot; // already chosen: shown as done (a new scan refreshes it by itself)
 const label = (a: ScanAsset) => (a.remote ? a.name ?? a.file_name : a.path.split("/").pop()) ?? a.path;
-const shown = (a: ScanAsset) => a.replaceable && a.used !== false; // pictures the app shows and that can take an ad
+// pictures that can take an ad and that the app shows, plus every picture already chosen for ads (an app that is not
+// built yet, like a new App Factory app, has its ad pictures before any screen shows them)
+const shown = (a: ScanAsset) => a.replaceable && (a.used !== false || !!a.slot);
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
@@ -32,7 +34,8 @@ function Tile({ a, on, onToggle, onSwitch, editable }: { a: ScanAsset; on: boole
       <div className="checker h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-line">{a.thumbnail_url ? <img src={a.thumbnail_url} alt="" className={cx("h-full w-full", a.remote ? "object-cover" : "object-contain")} /> : null}</div>
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium" title={a.path}>{label(a)}</div>
-        {chosen ? <div className="text-xs text-ok">Ready for ads{editable && <> · <button type="button" className="underline" onClick={(e) => { e.preventDefault(); onSwitch(false); }}>remove</button></>}</div>
+        {chosen ? <div className="text-xs text-ok">Ready for ads{editable && <> · <button type="button" className="underline" onClick={(e) => { e.preventDefault(); onSwitch(false); }}>remove</button></>}
+          {a.used === false && <div className="text-muted">Not on a screen yet: shows once the app is built</div>}</div>
           : a.slot ? <div className="text-xs text-muted">Removed{editable && <> · <button type="button" className="text-brand underline" onClick={(e) => { e.preventDefault(); onSwitch(true); }}>use again</button></>}</div>
           : !a.replaceable ? <div className="truncate text-xs text-muted" title={a.reason ?? ""}>{a.reason ?? "Can't take ads"}</div>
           : a.used === false ? <div className="text-xs text-muted">Not shown in the app</div> : null}

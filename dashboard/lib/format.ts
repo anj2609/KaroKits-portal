@@ -30,6 +30,7 @@ export function safeArea(w: number, h: number) {
 export const adArea = (w: number, h: number, area = "whole") => (area === "safe" && w > 0 && h > 0 ? safeArea(w, h) : { x: 0, y: 0, w, h });
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 export function adRect(w: number, h: number, aw: number, ah: number, position = "bottom_right", size = 0.3, area = "whole", cx = 0.5, cy = 0.5): { x: number; y: number; w: number; h: number } {
+  if (position === "replace") return { x: 0, y: 0, w, h }; // the ad takes the picture's place: all of it, cropped to keep its shape
   if (area === "safe" && w > 0 && h > 0) {
     const s = safeArea(w, h), r = adRect(s.w, s.h, aw, ah, position, size, "whole", cx, cy);
     return { ...r, x: r.x + s.x, y: r.y + s.y };

@@ -6,8 +6,10 @@ without rebuilding or republishing the app.
 1. **Upload the app's project as a zip.** AdForge finds every picture in it: pictures shipped inside the app, and photos
    it loads from the internet. For each one you see where the code uses it.
 2. **Pick the pictures that may carry ads** ("ad slots").
-3. **Put your ads on them.** Your ads are already in the ads library. The app's picture stays, and the ad is drawn on top of
-   it, in a corner, the centre or a strip along the bottom, at the size you choose. Any ad fits any picture.
+3. **Put your ads on them.** Pick a picture from your ads library, or upload a new one right there; every picture you
+   upload stays in the library to pick again. Either **Replace the picture** (the ad takes its place, filling it exactly,
+   trimmed at the edges if the shapes differ) or **Show on top** (in a corner, the centre or a strip along the bottom, at
+   the size you choose). Any ad fits any picture.
 4. **Stop.** One click stops the ad on one picture, every ad in the app, or one ad everywhere. A running app drops it within
    about a second and shows its plain picture again.
 
@@ -21,9 +23,22 @@ adverse/
   backend/        FastAPI + PostgreSQL + SQLAlchemy + Alembic     (management API, runtime API, campaign engine)
   dashboard/      Next.js + TypeScript + Tailwind                 (the admin UI)
   flutter_demo/   Flutter + Riverpod                              (FocusFlow, a demo app wired to AdForge)
+  app-factory/    (its own repository, cloned here)              App Factory: makes new apps every week, each born with AdForge ad slots
   storage/        uploaded images (local disk storage backend)
   prototype/      an earlier Node/SQLite prototype, kept for reference only
 ```
+
+## App Factory: new apps that come with AdForge
+
+App Factory is a separate repository. Clone it into `app-factory/` next to `backend/` (this repo ignores that folder);
+its template keeps a copy of `flutter_demo/lib/adforge`, and a test there checks the two stay identical.
+
+`app-factory/` makes small Flutter apps and games: weekly trend research and Claude ideas with seven checks, a person
+approves one, Claude makes a clickable prototype for usability tests, then builds the app from a template (with optional
+modules: web API, Firebase, leaderboards, Flame 2D games), and about 20 automatic QA checks run before release. Every app
+it builds already contains AdForge and ships 1 to 3 ad-slot pictures, so `python -m appfactory adforge-register RUN IDEA`
+is all it takes to make them ready for ads in this portal. See [app-factory/README.md](app-factory/README.md) and
+[app-factory/docs/ADFORGE.md](app-factory/docs/ADFORGE.md).
 
 ## What AdForge can and cannot do
 
@@ -128,7 +143,8 @@ app's ads switch off; the runtime then answers with `ads_enabled: false` and no 
 show; an error would leave their last good config on screen), and assignments are kept for **Resume**. One ad everywhere:
 **Deactivate** it in the creative library. Every stop moves the config version, which releases waiting apps at once.
 
-**Ad slots** (pictures found in the app) accept any ad: the app draws it on top of its own picture, at the slot's
+**Ad slots** (pictures found in the app) accept any ad: with `ad_position: replace` the app shows the ad instead of its
+own picture (same pixel size, cropped to keep the ad's shape); otherwise it draws it on top of its own picture, at the slot's
 position and size, keeping the ad's shape. The picture keeps its pixel size, so the app's layout never moves.
 
 **Direct / bulk assignment** (admin) creates an auto-approved one-off campaign (priority 5 unless you set one) holding the
