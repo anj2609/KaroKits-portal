@@ -51,14 +51,16 @@ export default function AdEditor({ p, ad, spot, onChange }: { p: Placement; ad: 
           <div className="font-medium">{t}</div><div className="text-xs text-muted">{d}</div></button>;
       })}
     </div>);
+  const sprite = p.integration === "sprite"; // games only replace sprites, fitting the whole ad inside
   if (replacing) return (
     <div>
-      {mode}
+      {!sprite && mode}
       <div className="checker relative overflow-hidden rounded-lg border border-line" style={{ aspectRatio: `${w} / ${h}` }}>
         {p.fallback_preview_url && <img src={p.fallback_preview_url} alt="" className="invisible absolute inset-0 h-full w-full" onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />}
-        <img src={ad.url} alt={ad.name} className="absolute inset-0 h-full w-full object-cover" style={adStyle({ x: 0, y: 0, w, h }, w, h, spot.ad_radius)} />
+        <img src={ad.url} alt={ad.name} className={`absolute inset-0 h-full w-full ${sprite ? "object-contain" : "object-cover"}`} style={adStyle({ x: 0, y: 0, w, h }, w, h, spot.ad_radius)} />
       </div>
-      <p className="mt-1.5 text-center text-xs text-muted">The app shows this instead of its own picture, at the same size. If the shapes differ, the edges are trimmed.</p>
+      <p className="mt-1.5 text-center text-xs text-muted">{sprite ? "The game shows this instead of its own sprite, at the same size. If the shapes differ, the whole ad is shrunk to fit, with empty space around it."
+        : "The app shows this instead of its own picture, at the same size. If the shapes differ, the edges are trimmed."}</p>
       <label className="mt-3 flex items-center gap-3 text-sm"><span className="w-28 shrink-0">Rounded corners</span>
         <input type="range" min={0} max={50} value={Math.round((spot.ad_radius ?? 0) * 100)} className="flex-1 accent-[rgb(var(--brand))]"
           onChange={(e) => onChange({ ...spot, ad_radius: Number(e.target.value) / 100 })} aria-label="Rounded corners" />

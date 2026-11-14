@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import ASSET_TYPES, Application, AssetScan, Placement
-from . import audit, registry
+from . import audit, brands, registry
 
 # Ads sit on top of the app's own picture, so any kind of ad can go on any picture; an admin can narrow it per slot.
 ALL_TYPES = list(ASSET_TYPES)
@@ -55,8 +55,54 @@ def _title(path: str) -> str:
     return re.sub(r"[_\-]+", " ", posixpath.splitext(posixpath.basename(path))[0]).strip().capitalize() or path
 
 
+# A game sprite is swapped whole: the ad takes the sprite's place, fitted inside its size (keeping the ad's shape).
+REPLACE = {"ad_position": "replace", "ad_size": 1.0}
+
+
+def _set_kind(p: Placement, a: dict) -> None:
+    """The asset type the game gives the sprite (adforge-game.json), else keep what an admin set, else a suggestion."""
+    from . import kinds
+    if a.get("asset_kind"):
+        p.asset_kind, p.variant, p.part = a["asset_kind"], a.get("variant"), a.get("part")
+    elif not p.asset_kind:
+        guess = kinds.suggest(p)
+        p.asset_kind, p.variant, p.part = guess["asset_kind"], guess["variant"], guess["part"]
+
+
+def _sprite_slot(db: Session, actor: str, app: Application, scan: AssetScan, a: dict, p: Placement | None, taken: set[str]) -> dict:
+    path = a["path"]
+    if not a.get("replaceable"):
+        return {"path": path, "status": "not_replaceable", "reason": a.get("reason") or "This sprite can't be swapped"}
+    fallback = {"kind": "game_sprite", "ref": path, "storage_key": a["preview_key"], "width": a["width"], "height": a["height"]}
+    if p is not None:  # a new build of the game: follow its sprite's picture and size, keep the admin's choices
+        p.fallback, p.aspect_ratio = {**(p.fallback or {}), **fallback}, round(a["width"] / a["height"], 4)
+        if a.get("labels") is not None:  # the game says what the sprite shows
+            p.labels = a["labels"]
+        _set_kind(p, a)
+        audit.record(db, actor, "placement.update", "placement", p.id, application_id=app.id, placement_id=p.id,
+                     detail={"placement_key": p.placement_key, "changed": ["fallback"], "scan_id": scan.id})
+        return {"path": path, "status": "updated", "placement_id": p.id, "placement_key": p.placement_key}
+    base = "sprite." + (re.sub(r"[^a-z0-9._-]+", "_", path.lower()).strip("._-") or "sprite")[:100]
+    key, n = base, 2
+    while key in taken:
+        key, n = f"{base}-{n}", n + 1
+    taken.add(key)
+    group = f"{a['group']}: " if a.get("group") else ""
+    p = registry.create_placement(db, actor, app, {
+        "placement_key": key, "name": a.get("name") or path, "description": f"Game sprite '{path}' ({group}{a.get('name') or path}).",
+        "supported_asset_types": ALL_TYPES, "supported_formats": ["png", "jpeg", "webp"],
+        "aspect_ratio": round(a["width"] / a["height"], 4), "aspect_tolerance": 0.05, "max_file_size_bytes": get_settings().max_upload_bytes,
+        "requires_transparency": False, "render": {"fit": "contain", "alignment": "center", "rendering_mode": "image", **REPLACE},
+        "fallback": fallback, "integration": "sprite", "asset_path": path, "variants": a.get("variants") or []})
+    p.labels = a["labels"] if a.get("labels") is not None else brands.suggest_labels(p)
+    _set_kind(p, a)
+    return {"path": path, "status": "created", "placement_id": p.id, "placement_key": p.placement_key}
+
+
 def create_slots(db: Session, actor: str, app: Application, scan: AssetScan, paths: list[str]) -> list[dict]:
     """One result per requested path: created, updated (already a slot: refreshed from this scan), or why not."""
+    if (scan.summary or {}).get("themes") is not None:
+        app.themes = scan.summary["themes"]
     found = {a["path"]: a for a in scan.assets}
     existing = {p.asset_path: p for p in db.scalars(select(Placement).where(Placement.application_id == app.id, Placement.asset_path.is_not(None)))}
     taken = set(db.scalars(select(Placement.placement_key).where(Placement.application_id == app.id)))
@@ -74,6 +120,9 @@ def create_slots(db: Session, actor: str, app: Application, scan: AssetScan, pat
             p = registry.create_placement(db, actor, app, _remote_slot(app, a, taken))
             taken.add(p.placement_key)
             results.append({"path": path, "status": "created", "placement_id": p.id, "placement_key": p.placement_key})
+            continue
+        if a.get("sprite"):
+            results.append(_sprite_slot(db, actor, app, scan, a, existing.get(path), taken))
             continue
         if not a.get("replaceable") or not a.get("variants"):
             results.append({"path": path, "status": "not_replaceable", "reason": a.get("reason") or "This picture can't be swapped"})

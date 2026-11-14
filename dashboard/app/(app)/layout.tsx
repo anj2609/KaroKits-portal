@@ -1,5 +1,5 @@
 "use client";
-import { Activity, AppWindow, Image as ImageIcon } from "lucide-react";
+import { Activity, AppWindow, BarChart3, Image as ImageIcon, Megaphone, Tags } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
@@ -8,6 +8,9 @@ import { Button, cx } from "@/components/ui";
 const NAV = [
   { href: "/applications", label: "Apps", icon: AppWindow },
   { href: "/creatives", label: "Ads", icon: ImageIcon },
+  { href: "/brands", label: "Brands", icon: Megaphone },
+  { href: "/asset-types", label: "Asset types", icon: Tags },
+  { href: "/analytics", label: "Analytics", icon: BarChart3 },
 ];
 
 export default function Shell({ children }: { children: React.ReactNode }) {
@@ -15,8 +18,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   if (!user) return null;
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="flex flex-col gap-1 border-b border-line bg-surface p-3 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r lg:p-4">
+    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr] print:block">
+      <aside className="print:hidden flex flex-col gap-1 border-b border-line bg-surface p-3 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r lg:p-4">
         <div className="flex items-center gap-2.5 px-2 pb-3 lg:pb-5">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand text-brand-ink"><Activity size={18} /></span>
           <span className="text-lg font-semibold tracking-tight">AdForge</span>

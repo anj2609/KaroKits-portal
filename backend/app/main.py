@@ -5,12 +5,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from . import clock, errors
 from .config import get_settings
 from .db import SessionLocal
-from .routers import applications, audit, auth, campaigns, creatives, media, runtime
+from .routers import analytics as analytics_router, applications, audit, auth, brands, campaigns, creatives, media, runtime
+from .services import analytics
 from .services.runtime import reconcile_all
 
 log = logging.getLogger("adforge")
@@ -25,7 +27,7 @@ class OpenReadCors(BaseHTTPMiddleware):
         if not request.url.path.startswith(OPEN_PREFIXES):
             return await call_next(request)
         headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "X-AdForge-Key, If-None-Match, Content-Type",
-                   "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Expose-Headers": "ETag, X-Config-Version, Cache-Control", "Access-Control-Max-Age": "600"}
+                   "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Expose-Headers": "ETag, X-Config-Version, Cache-Control", "Access-Control-Max-Age": "600"}
         if request.method == "OPTIONS":
             return Response(status_code=204, headers=headers)
         response = await call_next(request)
@@ -43,13 +45,29 @@ async def _reconcile_loop():
             log.exception("reconcile failed")
 
 
+def _prune_once() -> None:
+    with SessionLocal() as db:
+        analytics.prune(db, clock.now())
+
+
+async def _prune_loop():
+    """Analytics retention: at startup and every 6 hours, raw events past 90 days and player days past 400 go."""
+    while True:
+        try:
+            await run_in_threadpool(_prune_once)
+        except Exception:  # noqa: BLE001  (keep the loop alive; the next tick retries)
+            log.exception("analytics prune failed")
+        await asyncio.sleep(get_settings().analytics_prune_interval_seconds)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     with SessionLocal() as db:
         reconcile_all(db, clock.now())
-    task = asyncio.create_task(_reconcile_loop())
+    tasks = [asyncio.create_task(_reconcile_loop()), asyncio.create_task(_prune_loop())]
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
 
 
 def create_app() -> FastAPI:
@@ -59,7 +77,8 @@ def create_app() -> FastAPI:
     errors.install(app)
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origin_list, allow_methods=["*"], allow_headers=["*"], expose_headers=["ETag", "Content-Disposition", "X-AdForge-Report"])
     app.add_middleware(OpenReadCors)
-    for r in (auth.router, applications.router, creatives.router, campaigns.router, audit.router, runtime.router, media.router):
+    for r in (auth.router, applications.router, creatives.router, campaigns.router, brands.router, audit.router, runtime.router, media.router,
+              analytics_router.router):
         app.include_router(r)
 
     @app.get("/health", tags=["meta"])

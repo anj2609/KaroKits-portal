@@ -9,7 +9,7 @@ import type { Application, AssetScan, ScanAsset } from "@/lib/types";
 import { Button, Card, ErrorNote, Spinner, cx, useToast } from "./ui";
 
 const usable = (a: ScanAsset) => a.replaceable && !a.slot; // already chosen: shown as done (a new scan refreshes it by itself)
-const label = (a: ScanAsset) => (a.remote ? a.name ?? a.file_name : a.path.split("/").pop()) ?? a.path;
+const label = (a: ScanAsset) => (a.remote || a.sprite ? a.name ?? a.file_name : a.path.split("/").pop()) ?? a.path;
 // pictures that can take an ad and that the app shows, plus every picture already chosen for ads (an app that is not
 // built yet, like a new App Factory app, has its ad pictures before any screen shows them)
 const shown = (a: ScanAsset) => a.replaceable && (a.used !== false || !!a.slot);

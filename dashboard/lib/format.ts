@@ -55,4 +55,4 @@ export function adRect(w: number, h: number, aw: number, ah: number, position = 
   const y = position === "top_left" || position === "top_right" ? m : position === "center" ? (h - bh) / 2 : h - m - bh;
   return { x, y, w: bw, h: bh };
 }
-export const isAdSlot = (p: { integration: string }) => p.integration === "asset" || p.integration === "remote";
+export const isAdSlot = (p: { integration: string }) => p.integration === "asset" || p.integration === "remote" || p.integration === "sprite";

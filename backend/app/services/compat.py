@@ -18,8 +18,8 @@ def compat_problems(p: Placement, c: Creative) -> list[dict]:
         add("min_width", f"Width {c.width}px is below the minimum {p.min_width}px")
     if p.min_height and c.height < p.min_height:
         add("min_height", f"Height {c.height}px is below the minimum {p.min_height}px")
-    if p.integration in ("asset", "remote"):
-        return out  # the ad is drawn on top of the app's own picture at a chosen spot and size: any ad shape fits
+    if p.integration in ("asset", "remote", "sprite"):
+        return out  # drawn on top of / fitted into the app's own picture or sprite: any ad shape fits
     if p.aspect_ratio:
         got = c.width / c.height
         if abs(got - p.aspect_ratio) / p.aspect_ratio > p.aspect_tolerance:

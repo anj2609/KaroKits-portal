@@ -16,7 +16,7 @@ from ..schemas import (ApplicationCreated, ApplicationIn, ApplicationOut, Applic
                        PlacementIn, PlacementOut, PlacementUpdate, SlotsIn)
 from ..security import require
 from ..services import assignments as asg
-from ..services import audit, connect, images, registry, scanner, slots
+from ..services import audit, brands, connect, images, registry, scanner, slots
 from ..services.eligibility import effective_status, load_entries, placement_status, resolve
 from ..services.runtime import build_core, render_payload
 from .deps import (Pagination, application_out, base_url, creative_out, get_app, get_placement, paginate, placement_out, touch)
@@ -137,8 +137,11 @@ async def scan_application(app_id: str, request: Request, file: UploadFile = Fil
     # pictures that are already ad slots follow the newer version of the app by themselves (sizes, previews)
     existing = set(db.scalars(select(Placement.asset_path).where(Placement.application_id == app.id, Placement.asset_path.is_not(None))))
     refresh = [a["path"] for a in scan.assets if a.get("replaceable") and a["path"] in existing]
+    if (scan.summary or {}).get("themes") is not None:
+        app.themes = scan.summary["themes"]
     if refresh:
         slots.create_slots(db, user.email, app, scan, refresh)
+        brands.auto_join(db, user.email, app)  # brand campaigns running for every game reach its new slots too
         touch(db, app.id)
     db.commit()
     return _scan_out(scan, request, db)
@@ -191,6 +194,7 @@ def create_slots(scan_id: str, body: SlotsIn, user: User = Depends(require("edit
     scan = _get_scan(db, scan_id)
     app = get_app(db, scan.application_id)
     results = slots.create_slots(db, user.email, app, scan, body.paths)
+    brands.auto_join(db, user.email, app)  # brand campaigns running for every game reach its new slots too
     touch(db, app.id)
     db.commit()
     return {"results": results, "created": sum(r["status"] == "created" for r in results), "updated": sum(r["status"] == "updated" for r in results)}

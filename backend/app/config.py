@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     runtime_require_key: bool = False
     runtime_long_poll_seconds: int = 25  # how long a waiting app's request may be held open for an instant change
     runtime_max_stale_seconds: int = 6 * 3600  # an app that can't reach AdForge for this long stops showing ads
+    # analytics: a report row about fewer players than this is shown as {"hidden": true}, so nobody can be singled out
+    analytics_min_group: int = 50
+    analytics_prune_interval_seconds: int = 6 * 3600
 
     @property
     def cors_origin_list(self) -> list[str]:

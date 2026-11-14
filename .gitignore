@@ -20,3 +20,6 @@ prototype/server/node_modules/
 
 # App Factory is its own repository, cloned into app-factory/ beside AdForge
 app-factory/
+
+# local logs
+*.log

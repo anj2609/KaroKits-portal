@@ -43,6 +43,10 @@ def _remote_name(url: str, use: dict) -> str:
     stem = posixpath.splitext(posixpath.basename(url.split("?")[0].split("#")[0]))[0]
     return stem or "Photo"
 
+GAME_MANIFEST = "adforge-game.json"
+SPRITE_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$")
+MAX_SPRITES = 300
+
 MAX_ENTRIES = 50_000
 MAX_TOTAL = 2 * 1024**3        # uncompressed bytes across the whole zip
 MAX_RATIO = 250                # a member that inflates more than this is treated as a bomb
@@ -124,6 +128,11 @@ def scan_zip(fileobj, file_name: str) -> dict:
         with zf.open(info) as f:
             data = f.read(cap + 1)
         return data if len(data) <= cap else None
+
+    # a game (Phaser, Flame, ...) lists its ad-able sprites in adforge-game.json; that takes precedence over a pubspec
+    manifests = sorted((i for i in clean if posixpath.basename(i.filename) == GAME_MANIFEST), key=lambda i: i.filename.count("/"))
+    if manifests:
+        return _scan_game(manifests[0], {i.filename: i for i in clean}, read, warnings, file_name)
 
     # the project root is where the shallowest Flutter pubspec.yaml sits
     root, pubspec = None, {}
@@ -265,3 +274,87 @@ def scan_zip(fileobj, file_name: str) -> dict:
     return {"project_name": pubspec.get("name"),
             "assets": assets + [{**u, "replaceable": False, "used": None, "usages": []} for u in unsupported] + remote_assets,
             "summary": summary, "warnings": warnings[:50], "file_name": file_name}
+
+
+def _scan_game(manifest: zipfile.ZipInfo, by_name: dict[str, zipfile.ZipInfo], read, warnings: list[str], file_name: str) -> dict:
+    """A game's ad-able sprites, as its adforge-game.json lists them:
+
+        {"name": "Brick Breaker", "engine": "phaser",
+         "sprites": [{"key": "paddle", "label": "Paddle", "group": "Player", "file": "adforge/paddle.png"}]}
+
+    `key` is the name the game loads the sprite under; `file` (relative to the manifest) is the game's own picture of it,
+    used as the preview and as the size the ad is fitted into. Optional, for brand campaigns: per sprite `labels` (what it
+    shows: drink, food, snack, sports_gear, device, product, banner, poster) and for the game `themes` (["cafe", "party"]).
+    Per sprite `asset_type` (a key of AdForge's asset type catalogue: balloon, lantern, banner...), `variant` (which one of
+    a set: "red") and `part` (a part of a whole piece: "left_half"; it reuses the whole piece's ad, cut to its outline)."""
+    import json
+
+    raw = read(manifest, 1024**2)
+    try:
+        doc = json.loads((raw or b"").decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise bad_request("bad_manifest", f"{GAME_MANIFEST} is not valid JSON")
+    sprites = doc.get("sprites") if isinstance(doc, dict) else None
+    if not isinstance(sprites, list) or not sprites:
+        raise bad_request("bad_manifest", f"{GAME_MANIFEST} lists no sprites")
+    base = posixpath.dirname(manifest.filename)
+    assets, seen = [], set()
+    for sp in sprites[:MAX_SPRITES]:
+        if not isinstance(sp, dict):
+            continue
+        key, rel = str(sp.get("key") or ""), str(sp.get("file") or "")
+        if not SPRITE_KEY.match(key) or key in seen:
+            warnings.append(f"Ignored a sprite with a missing, invalid or repeated key: {key[:60]!r}")
+            continue
+        seen.add(key)
+        label = str(sp.get("label") or key)[:120]
+        group = str(sp.get("group") or "")[:60] or None
+        raw_labels = sp.get("labels") if isinstance(sp.get("labels"), list) else None
+        labels = None
+        if raw_labels is not None:
+            from ..models import SLOT_LABELS
+            labels = [str(x) for x in raw_labels if str(x) in SLOT_LABELS]
+            if len(labels) != len(raw_labels):
+                warnings.append(f"Sprite {key}: ignored unknown labels (use {', '.join(SLOT_LABELS)})")
+        from ..catalogue import KIND_KEYS
+        kind = str(sp.get("asset_type") or "") or None
+        if kind is not None and kind not in KIND_KEYS:
+            warnings.append(f"Sprite {key}: unknown asset_type {kind[:40]!r} (see AdForge's asset type catalogue); AdForge will suggest one")
+            kind = None
+        variant = re.sub(r"[^a-z0-9_]+", "_", str(sp.get("variant") or "").lower()).strip("_")[:40] or None
+        part = re.sub(r"[^a-z0-9_]+", "_", str(sp.get("part") or "").lower()).strip("_")[:20] or None
+        record = {"path": key, "file_name": posixpath.basename(rel) or key, "name": label, "group": group, "sprite": True, "labels": labels,
+                  "asset_kind": kind, "variant": variant, "part": part,
+                  "kind": "sprite", "used": True, "usage_count": 1, "replaceable": True, "reason": None,
+                  "usages": [{"file": GAME_MANIFEST, "line": 0, "snippet": f"{group + ': ' if group else ''}{label} (sprite '{key}')"}]}
+        full = posixpath.normpath(posixpath.join(base, rel)) if rel else ""
+        info = by_name.get(full)
+        data = read(info, MAX_IMAGE) if info is not None and rel.rsplit(".", 1)[-1].lower() in IMAGE_EXT else None
+        if data is None:
+            assets.append({**record, "replaceable": False, "reason": f"Its picture {rel or '(none)'} is missing from the zip or not PNG/JPEG/WebP"})
+            continue
+        try:
+            img = Image.open(io.BytesIO(data))
+            img.load()
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+            assets.append({**record, "replaceable": False, "reason": "Its picture can't be read"})
+            continue
+        alpha = img.mode in ("RGBA", "LA") and img.getchannel("A").getextrema()[0] < 255 or (img.mode == "P" and "transparency" in img.info)
+        record.update({"format": FORMAT_MAP.get(img.format or "", (img.format or "").lower()), "width": img.width, "height": img.height,
+                       "variants": [{"scale": 1.0, "width": img.width, "height": img.height, "path": key}],
+                       "has_transparency": bool(alpha), "file_size": info.file_size})
+        try:
+            stored = store_image(data, "fallbacks")
+            record["preview_key"], record["preview_thumb_key"] = stored.storage_key, stored.thumbnail_key
+        except ApiError as e:
+            record.update({"replaceable": False, "reason": e.message})
+        assets.append(record)
+    if len(sprites) > MAX_SPRITES:
+        warnings.append(f"Only the first {MAX_SPRITES} sprites were read")
+    summary = {"images": len(assets), "used": len(assets), "unused": 0, "not_replaceable": sum(not a["replaceable"] for a in assets),
+               "source_files": 0, "remote": 0, "sprites": len(assets), "engine": str(doc.get("engine") or "")[:30] or None}
+    themes = doc.get("themes") if isinstance(doc.get("themes"), list) else ([doc["theme"]] if isinstance(doc.get("theme"), str) else None)
+    if themes is not None:
+        summary["themes"] = [str(t).strip().lower()[:30] for t in themes if str(t).strip()][:8]
+    return {"project_name": str(doc.get("name") or "")[:120] or None,
+            "assets": assets, "summary": summary, "warnings": warnings[:50], "file_name": file_name}

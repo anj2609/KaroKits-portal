@@ -20,3 +20,26 @@ html, body { background: rgb(var(--bg)); color: rgb(var(--ink)); }
 body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
 .checker { background-color: rgb(var(--surface)); background-image: conic-gradient(rgb(var(--subtle)) 25%, transparent 0 50%, rgb(var(--subtle)) 0 75%, transparent 0); background-size: 16px 16px; }
 :focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; }
+
+/* ---------- charts: categorical slots (fixed order), as RGB triplets so fills can take an alpha ---------- */
+:root { --viz-1: 42 120 214; --viz-2: 235 104 52; --viz-3: 27 175 122; --viz-4: 237 161 0; --viz-grid: 226 230 240; }
+@media (prefers-color-scheme: dark) {
+  :root { --viz-1: 57 135 229; --viz-2: 217 89 38; --viz-3: 25 158 112; --viz-4: 201 133 0; --viz-grid: 42 48 80; }
+}
+
+/* ---------- print: reports print white, without the nav, one block of sections per page ---------- */
+@media print {
+  :root {
+    --bg: 255 255 255; --surface: 255 255 255; --subtle: 243 244 248; --line: 220 224 234; --ink: 21 26 45; --muted: 90 97 120;
+    --brand: 79 70 229; --brand-soft: 236 234 254; --brand-ink: 255 255 255;
+    --ok: 15 157 88; --ok-soft: 228 246 236; --warn: 150 100 20; --warn-soft: 253 243 220;
+    --bad: 190 40 60; --bad-soft: 253 232 235; --info: 37 99 235; --info-soft: 229 238 254;
+    --viz-1: 42 120 214; --viz-2: 235 104 52; --viz-3: 27 175 122; --viz-4: 237 161 0; --viz-grid: 226 230 240;
+  }
+  html, body { background: #fff !important; color: rgb(var(--ink)); }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: none !important; }
+  .print-page { break-before: page; }
+  .print-keep { break-inside: avoid; }
+  main { max-width: none !important; padding: 0 !important; }
+  @page { margin: 14mm; }
+}

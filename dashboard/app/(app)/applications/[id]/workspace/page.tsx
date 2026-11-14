@@ -9,6 +9,7 @@ import { isAdSlot } from "@/lib/format";
 import { useLoad } from "@/lib/hooks";
 import type { Application, Creative, Placement, WorkspaceCard } from "@/lib/types";
 import AdEditor, { replaces, sameSpot, spotOf, type Spot } from "@/components/AdEditor";
+import AdSize from "@/components/AdSize";
 import CreativePicker from "@/components/CreativePicker";
 import { Badge, Button, Card, Empty, ErrorNote, Modal, OnTopFrame, PageHeader, RenderFrame, Spinner, useToast } from "@/components/ui";
 
@@ -46,6 +47,7 @@ function ChooseAd({ card, onClose, onDone }: { card: WorkspaceCard; onClose: () 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <CreativePicker placementId={isAdSlot(p) ? undefined : p.id} selected={picked?.id ?? null} onSelect={setPicked} />
         <div className="space-y-3">
+          {isAdSlot(p) && <AdSize p={p} ad={picked} replaceMode={replaces(spot)} />}
           {picked && isAdSlot(p) ? <AdEditor p={p} ad={picked} spot={spot} onChange={setSpot} /> : <WithAd p={p} ad={picked} empty="Pick an ad" />}
           {err ? <ErrorNote error={err} /> : null}
         </div>
@@ -113,6 +115,7 @@ export default function Workspace() {
                     : waiting ? <Badge status="pending" label={NOT_SHOWING[c.status] ?? "Ad not showing"} /> : <Badge status="fallback" label="No ad" />}
                 </div>
                 <WithAd p={p} ad={live?.creative} empty="The app's picture" />
+                {isAdSlot(p) && <div className="mt-2"><AdSize p={p} ad={live?.creative} compact /></div>}
                 {live && <div className="mt-2 truncate text-sm">{replaces(p.render) ? "Replaced by" : "Ad on top"}: <b>{live.creative.name}</b></div>}
                 {can("admin") && <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
                   <Button size="sm" variant="primary" onClick={() => setModal({ kind: "choose", card: c })}>{live ? "Change ad" : "Put an ad on it"}</Button>

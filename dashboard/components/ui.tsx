@@ -132,19 +132,57 @@ export function adStyle(r: { x: number; y: number; w: number; h: number }, w: nu
 
 // ---------- ad on top of a picture: what the app will show for a picture found in it ----------
 export function OnTopFrame({ picture, ad, placement, label, empty, className }: {
-  picture?: string | null; ad?: { url: string; width: number; height: number } | null; placement: Placement; label?: string; empty?: string; className?: string;
+  picture?: string | null; ad?: { url: string; width: number; height: number; asset_kind?: string | null; exact?: boolean } | null;
+  placement: Placement; label?: string; empty?: string; className?: string;
 }) {
+  // A brand's picture made for this object (a FizzCo fish for the koi slot) is swapped in exactly as it is, never cut to
+  // the game's outline or filled; only a part of a piece (a lantern half) is cut, so it splits with the game's halves.
+  const exact = Boolean(ad?.asset_kind || ad?.exact) && !(placement as { part?: string | null }).part;
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [shaped, setShaped] = useState(false);
   const w = size?.w || placement.fallback?.width || 300, h = size?.h || placement.fallback?.height || 200;
   const rd = placement.render ?? {};
   const r = ad ? adRect(w, h, ad.width, ad.height, rd.ad_position, rd.ad_size, rd.ad_area, rd.ad_x, rd.ad_y) : null;
+  // A game sprite with a real outline (a balloon, a lantern, a candy): the game cuts the ad to that outline, so
+  // the preview does the same (same rule as the SDK: at least 4% see-through).
+  const probe = (img: HTMLImageElement) => {
+    setSize({ w: img.naturalWidth, h: img.naturalHeight });
+    if (placement.integration !== "sprite") return;
+    try {
+      const c = document.createElement("canvas"); c.width = 48; c.height = 48;
+      const x = c.getContext("2d")!; x.drawImage(img, 0, 0, 48, 48);
+      const d = x.getImageData(0, 0, 48, 48).data; let clear = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] < 200) clear++;
+      setShaped(clear > 48 * 48 * 0.04);
+    } catch { /* the picture's server doesn't allow reading it: show it unshaped */ }
+  };
+  // A cut-out ad (product on a transparent background): like the SDK, fill the shape with its main colour and put it inside.
+  const [fill, setFill] = useState<string | null>(null);
+  const probeAd = (img: HTMLImageElement) => {
+    try {
+      const c = document.createElement("canvas"); c.width = 32; c.height = 32;
+      const x = c.getContext("2d")!; x.drawImage(img, 0, 0, 32, 32);
+      const d = x.getImageData(0, 0, 32, 32).data; let clear = 0; const count: Record<string, number> = {}; let best = "", n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) { clear++; continue; }
+        const k = `${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`; count[k] = (count[k] ?? 0) + 1;
+        if (count[k] > n) { n = count[k]; best = k; }
+      }
+      const p = best.split(",").map((v) => Number(v) * 16 + 8);
+      setFill(clear > 32 * 32 * 0.04 && best ? `rgb(${p[0]},${p[1]},${p[2]})` : null);
+    } catch { setFill(null); }
+  };
+  const mask: React.CSSProperties | undefined = shaped && picture && !exact ? { WebkitMaskImage: `url(${picture})`, maskImage: `url(${picture})`,
+    WebkitMaskSize: "100% 100%", maskSize: "100% 100%", background: fill ?? undefined } as React.CSSProperties : undefined;
   return (
     <figure className={className}>
       <div className="checker relative overflow-hidden rounded-lg border border-line" style={{ aspectRatio: `${w} / ${h}` }}>
-        {picture ? <img src={picture} alt={label ?? placement.name} className={cx("absolute inset-0 h-full w-full", ad && rd.ad_position === "replace" && "invisible")}
-          onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+        {picture ? <img src={picture} alt={label ?? placement.name} crossOrigin="anonymous" className={cx("absolute inset-0 h-full w-full", ad && rd.ad_position === "replace" && "invisible")}
+          onLoad={(e) => probe(e.currentTarget)} />
           : <div className="grid h-full w-full place-items-center p-2 text-center text-xs text-muted">{empty ?? "No preview"}</div>}
-        {ad && r && <img src={ad.url} alt="" className="absolute" style={{ ...adStyle(r, w, h, rd.ad_radius), objectFit: rd.ad_position === "replace" ? "cover" : undefined }} />}
+        {ad && r && mask && <div className="absolute inset-0 grid place-items-center" style={mask}>
+          <img src={ad.url} alt="" crossOrigin="anonymous" onLoad={(e) => probeAd(e.currentTarget)} className={fill ? "h-[82%] w-[82%] object-contain" : "h-full w-full object-cover"} /></div>}
+        {ad && r && !mask && <img src={ad.url} alt="" crossOrigin="anonymous" onLoad={(e) => placement.integration === "sprite" && !exact && probeAd(e.currentTarget)} className="absolute" style={{ ...adStyle(r, w, h, rd.ad_radius), objectFit: rd.ad_position === "replace" ? (placement.integration === "sprite" ? "contain" : "cover") : undefined }} />}
       </div>
       {label && <figcaption className="mt-1.5 text-center text-xs text-muted">{label}</figcaption>}
     </figure>

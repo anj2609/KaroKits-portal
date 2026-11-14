@@ -1,4 +1,5 @@
 import asyncio
+import json
 import time
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
@@ -13,6 +14,7 @@ from ..errors import ApiError
 from ..models import Application
 from ..schemas import RuntimeConfig
 from ..security import runtime_app, runtime_limiter
+from ..services import analytics
 from ..services.runtime import build_core, reconcile_application, render_payload
 from .deps import base_url
 
@@ -68,3 +70,41 @@ async def get_config(request: Request, response: Response, app: Application = De
                 break
             await asyncio.sleep(1)
     return await run_in_threadpool(_answer, request, response, app, db, if_none_match)
+
+
+# ---------- analytics (docs/analytics-spec.md) ----------
+def _ingest(app_key: str, raw: bytes, headers, db: Session) -> dict:
+    application = None
+    if app_key != analytics.HUB:
+        application = db.scalar(select(Application).where(Application.app_key == app_key))
+        if application is None:
+            raise ApiError(404, "unknown_application", "No application with that ID is registered")
+    try:
+        body = json.loads(raw or b"null")
+    except (ValueError, UnicodeDecodeError):
+        raise ApiError(400, "bad_json", "The body must be JSON (sent as application/json or text/plain)")
+    if not isinstance(body, dict):
+        raise ApiError(400, "bad_json", "The body must be a JSON object with an events list")
+    out = analytics.ingest(db, app_key, application, body, headers, clock.now())
+    db.commit()
+    return out
+
+
+@router.post("/{app_key}/events", status_code=202, responses={404: {"description": "Unknown application"}, 413: {"description": "Over 512 KB"}})
+async def post_events(app_key: str, request: Request, db: Session = Depends(get_db)):
+    """Measurement events from a game (AdForge game SDK) or the Game Hub (app key `game-hub`). Write-only and
+    unauthenticated like the runtime config, so the body may come from sendBeacon as text/plain. At most 512 KB and
+    500 events; unknown events are dropped and invalid traffic is stored with its reason but never counted.
+    The caller's IP address is not stored."""
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > analytics.MAX_BYTES:
+            raise ApiError(413, "too_large", "At most 512 KB of events per request")
+    return await run_in_threadpool(_ingest, app_key, bytes(raw), request.headers, db)
+
+
+@router.get("/game-hub/poll")
+def get_poll(install: str = Query(..., min_length=1, max_length=64), db: Session = Depends(get_db)):
+    """The hub's brand-lift question for this install, if any: `{"poll": id, "question", "options"}` or `{"poll": null}`."""
+    return analytics.poll_for(db, install, clock.now())

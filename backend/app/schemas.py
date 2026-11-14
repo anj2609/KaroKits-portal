@@ -65,6 +65,7 @@ class IntegrationIn(BaseModel):
 
 class ApplicationOut(ORM):
     id: str
+    themes: list[str] = []
     app_key: str
     name: str
     description: str | None
@@ -127,7 +128,7 @@ class RenderSpec(BaseModel):
 
 
 class FallbackSpec(BaseModel):
-    kind: Literal["bundled_asset", "none"] = "bundled_asset"
+    kind: Literal["bundled_asset", "remote_url", "game_sprite", "none"] = "bundled_asset"
     ref: str | None = Field(None, max_length=300, description="Where the app keeps its own default, e.g. assets/coffee_cup.png")
 
 
@@ -166,6 +167,10 @@ class PlacementUpdate(BaseModel):
 
 class PlacementOut(ORM):
     id: str
+    labels: list[str] = []
+    asset_kind: str | None = None
+    variant: str | None = None
+    part: str | None = None
     application_id: str
     placement_key: str
     name: str
@@ -192,6 +197,10 @@ class PlacementOut(ORM):
 # ---------- creatives ----------
 class CreativeOut(ORM):
     id: str
+    brand_id: str | None = None
+    labels: list[str] = []
+    asset_kind: str | None = None
+    variant: str | None = None
     family_id: str
     version: int
     name: str
@@ -266,6 +275,7 @@ class CampaignUpdate(BaseModel):
 
 class CampaignOut(ORM):
     id: str
+    brand_campaign_id: str | None = None
     application_id: str
     name: str
     description: str | None
@@ -365,6 +375,8 @@ class RuntimeCreative(BaseModel):
     format: str
     sha256: str
     has_transparency: bool
+    exact: bool = Field(False, description="A brand-kit picture made for this asset type: draw it as it is, in the slot's size "
+                                           "(kept in proportion), never cut or filled")
     advertiser: str
     product_name: str | None
     destination_url: str | None
@@ -372,12 +384,31 @@ class RuntimeCreative(BaseModel):
     campaign_status: str
     valid_from: str | None
     valid_until: str | None
+    ab: "RuntimeAB | None" = Field(None, description="A picture test runs for this picture (A): the SDK assigns each install an arm "
+                                                      "from fnv1a(install + test_id) and split, and shows b to arm b")
+    holdout: dict | None = Field(None, description="Brand lift: {bc: brand_campaign_id, pct}. Installs inside pct (from "
+                                                   "fnv1a(install + bc)) keep the game's own picture; exposure is still measured")
+
+
+class RuntimeAB(BaseModel):
+    test_id: str
+    b: RuntimeCreative
+    split: float = 0.5
+
+
+RuntimeCreative.model_rebuild()
 
 
 class RuntimePlacement(BaseModel):
     placement_id: str
-    integration: Literal["widget", "asset", "remote"] = "widget"
-    asset_path: str | None = Field(None, description="Ad slots: the app's picture (bundled path, or web address) the ad is drawn on")
+    asset_kind: str | None = Field(None, description="Game sprites: the slot's asset type (balloon, lantern, banner)")
+    part: str | None = Field(None, description="Game sprites: a part of a whole piece (left_half, cracked). The creative is the whole "
+                                               "piece's picture; the SDK cuts it to this sprite's outline (shape_url)")
+    integration: Literal["widget", "asset", "remote", "sprite"] = "widget"
+    asset_path: str | None = Field(None, description="Ad slots: the app's picture (bundled path, or web address) the ad is drawn on; for sprites, the sprite key")
+    sprite_size: list[int] | None = Field(None, description="Game sprites only: [width, height] of the game's own sprite, the size the ad is fitted into")
+    shape_url: str | None = Field(None, description="Game sprites only: the game's own picture of the sprite. When it has a transparent "
+                                                    "outline (a balloon, a lantern, a candy) the SDK fills that shape with the ad and cuts the ad to it")
     asset_keys: list[str] | None = Field(None, description="Bundled pictures only: every file name the app may load for it (one per screen density)")
     render: dict
     fallback: dict
@@ -394,3 +425,135 @@ class RuntimeConfig(BaseModel):
     ads_enabled: bool = Field(True, description="False when ads are stopped for the whole application: show every original")
     max_stale_seconds: int = Field(description="If the app can't refresh for this long, it stops showing ads until it can")
     placements: list[RuntimePlacement]
+
+
+# ---------- brands and brand campaigns ----------
+class BrandIn(BaseModel):
+    name: Name
+    industry: Annotated[str, Field(min_length=2, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")]
+    excluded_app_ids: list[str] = []
+    excluded_labels: list[str] = []
+    excluded_kinds: list[str] = []
+    colours: list[Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]] = []
+    notes: str | None = None
+
+
+class BrandUpdate(BaseModel):
+    name: Name | None = None
+    industry: Annotated[str, Field(min_length=2, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")] | None = None
+    excluded_app_ids: list[str] | None = None
+    excluded_labels: list[str] | None = None
+    excluded_kinds: list[str] | None = None
+    colours: list[Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]] | None = None
+    notes: str | None = None
+
+
+class BrandOut(ORM):
+    id: str
+    name: str
+    industry: str
+    excluded_app_ids: list[str] = []
+    excluded_labels: list[str] = []
+    excluded_kinds: list[str] = []
+    colours: list[str] = []
+    logo_creative_id: str | None = None
+    logo_url: str | None = None
+    industry_name: str | None = None
+    notes: str | None = None
+    kit_count: int = 0
+    created_at: datetime
+
+
+class IndustryFitIn(BaseModel):
+    labels: list[str]
+    themes: list[str] = []
+
+
+class LabelsIn(BaseModel):
+    labels: list[str]
+
+
+class SlotKindIn(BaseModel):
+    asset_kind: Annotated[str, Field(max_length=40)] | None = None
+    variant: Annotated[str, Field(max_length=40, pattern=r"^[a-z0-9_]+$")] | None = None
+    part: Annotated[str, Field(max_length=20, pattern=r"^[a-z0-9_]+$")] | None = None
+
+
+class AssetKindIn(BaseModel):
+    key: Annotated[str, Field(min_length=2, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")]
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    width: Annotated[int, Field(ge=16, le=4096)]
+    height: Annotated[int, Field(ge=16, le=4096)]
+    shape: Literal["round", "outline", "rect"]
+    role: Literal["play_piece", "reward", "power_up", "equipment", "prop", "surface"]
+    universal: bool = False
+    category: Annotated[str, Field(max_length=255)] | None = None
+    max_variants: Annotated[int, Field(ge=1, le=16)] = 1
+    hint: str | None = None
+    is_active: bool = True
+
+
+class IndustryIn(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    asset_kinds: list[str] = []
+    themes: list[str] = []
+    sensitive: bool = False
+
+
+class ThemesIn(BaseModel):
+    themes: list[Annotated[str, Field(min_length=1, max_length=30)]]
+
+
+class KitItemIn(BaseModel):
+    creative_id: str
+    labels: list[str]
+
+
+class BrandCampaignIn(BaseModel):
+    name: Annotated[str, Field(max_length=160)] = ""
+    labels: list[str] = []  # older campaigns; matching is by asset type now
+    asset_kinds: list[str] | None = None  # None: every asset type the brand has pictures of
+    app_ids: list[str] | None = None  # None: every game, and new games join while it runs
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    priority: Annotated[int, Field(ge=1, le=100)] = 50
+    holdout_pct: Annotated[int, Field(ge=0, le=50)] = 0  # brand lift: this share of players keeps the game's own picture
+    price_cpm: Annotated[float, Field(ge=0)] | None = None
+    currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] | None = None
+    budget: Annotated[float, Field(ge=0)] | None = None
+
+
+class BrandCampaignMeasureIn(BaseModel):
+    """Measurement settings that can change while a brand campaign runs (only the fields sent change)."""
+    holdout_pct: Annotated[int, Field(ge=0, le=50)] | None = None
+    price_cpm: Annotated[float, Field(ge=0)] | None = None
+    currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] | None = None
+    budget: Annotated[float, Field(ge=0)] | None = None
+
+
+class PollIn(BaseModel):
+    question: Annotated[str, Field(min_length=3, max_length=200)]
+    options: Annotated[list[Annotated[str, Field(min_length=1, max_length=80)]], Field(min_length=2, max_length=6)]
+    brand_option: Annotated[int, Field(ge=0)]
+
+
+class BrandCampaignOut(ORM):
+    id: str
+    brand_id: str
+    name: str
+    labels: list[str] = []
+    asset_kinds: list[str] | None = None
+    app_ids: list[str] | None = None
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    priority: int
+    status: str
+    results: list[dict] = []
+    created_by: str
+    created_at: datetime
+    undone_at: datetime | None = None
+    undone_by: str | None = None
+    holdout_pct: int = 0
+    price_cpm: float | None = None
+    currency: str | None = None
+    budget: float | None = None

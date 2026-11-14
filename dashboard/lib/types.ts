@@ -14,15 +14,15 @@ export interface Placement {
   supported_asset_types: string[]; supported_formats: string[]; aspect_ratio: number | null; aspect_tolerance: number;
   min_width: number | null; min_height: number | null; max_file_size_bytes: number; requires_transparency: boolean;
   render: Render; fallback: { kind?: string; ref?: string | null; storage_key?: string; width?: number; height?: number }; fallback_preview_url: string | null; is_active: boolean;
-  /** "widget": an AdForgeImage the developer placed. "asset": a picture inside the app; "remote": a photo it loads from the internet (both found by scanning the zip; the ad goes on top). */
-  integration: "widget" | "asset" | "remote"; asset_path: string | null; variants: Variant[];
+  /** "widget": an AdForgeImage the developer placed. "asset": a picture inside the app; "remote": a photo it loads from the internet; "sprite": a named sprite in a game (the ad replaces it) (both found by scanning the zip; the ad goes on top). */
+  integration: "widget" | "asset" | "remote" | "sprite"; asset_path: string | null; variants: Variant[];
 }
 export interface Variant { scale: number; width: number; height: number; path?: string }
 export interface ScanAsset {
   path: string; file_name?: string; replaceable: boolean; reason: string | null; used: boolean | null; usage_count?: number;
   usages: { file: string; line: number; snippet: string; width?: number; height?: number; fit?: string }[];
   format?: string; width?: number; height?: number; variants?: Variant[]; has_transparency?: boolean; file_size?: number; kind?: string;
-  remote?: boolean; name?: string; host?: string; preview_url?: string | null; thumbnail_url?: string | null; slot: { placement_id: string; placement_key: string; is_active: boolean } | null;
+  remote?: boolean; sprite?: boolean; group?: string | null; name?: string; host?: string; preview_url?: string | null; thumbnail_url?: string | null; slot: { placement_id: string; placement_key: string; is_active: boolean } | null;
 }
 export interface AssetScan {
   id: string; application_id: string; file_name: string; project_name: string | null; created_by: string; created_at: string;

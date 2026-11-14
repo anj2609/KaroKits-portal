@@ -29,7 +29,7 @@ export default function Login() {
         <h1 className="text-lg font-semibold">Sign in</h1>
         <p className="mb-5 mt-1 text-sm text-muted">Put your ads on the pictures in your apps.</p>
         <form onSubmit={submit} className="space-y-4">
-          <Field label="Email"><Input type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+          <Field label="Email or username"><Input type="text" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           <Field label="Password"><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
           {error ? <ErrorNote error={error} /> : null}
           <Button variant="primary" className="w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
