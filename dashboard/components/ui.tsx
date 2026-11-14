@@ -65,7 +65,7 @@ export function Badge({ status, label, className }: { status: string; label?: st
 export const Chip = ({ children }: { children: React.ReactNode }) => <span className="inline-block rounded-md bg-subtle px-2 py-0.5 text-xs text-muted">{children}</span>;
 
 // ---------- modal ----------
-export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, footer, wide, full }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean; full?: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
@@ -73,7 +73,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cx("flex max-h-[92vh] w-full flex-col rounded-2xl bg-surface shadow-2xl", wide ? "max-w-5xl" : "max-w-lg")}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx("flex max-h-[92vh] w-full flex-col rounded-2xl bg-surface shadow-2xl", full ? "max-w-[min(1440px,96vw)]" : wide ? "max-w-5xl" : "max-w-lg")}>
         <div className="flex items-center gap-3 px-6 pt-5"><h2 className="flex-1 text-lg font-semibold">{title}</h2>
           <button aria-label="Close" onClick={onClose} className="rounded-md p-1 text-muted hover:bg-subtle"><X size={18} /></button></div>
         <div className="overflow-y-auto px-6 py-4">{children}</div>

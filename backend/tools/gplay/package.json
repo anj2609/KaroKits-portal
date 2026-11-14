@@ -1,0 +1,9 @@
+{
+  "name": "adforge-gplay",
+  "private": true,
+  "description": "Google Play charts, details and reviews for AdForge's game-idea research (docs/ideas-spec.md section 2)",
+  "type": "module",
+  "dependencies": {
+    "google-play-scraper": "10.1.4"
+  }
+}

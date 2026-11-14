@@ -41,6 +41,24 @@ class Settings(BaseSettings):
     analytics_min_group: int = 50
     analytics_prune_interval_seconds: int = 6 * 3600
 
+    # game idea research (docs/ideas-spec.md): the studio folder the Claude run works in, where runs are written,
+    # our games list, the Claude command line, and a contact for the research User-Agent (polite fetching)
+    studio_path: str = str(ROOT.parent / "hub-studio")
+    research_path: str = str(ROOT.parent / "hub-studio" / "research")
+    games_json_path: str = str(ROOT.parent / "games" / "game-hub" / "games.json")
+    claude_bin: str = "claude"
+    research_model: str = "sonnet"
+    # the studio's game builds (docs/studio-spec.md): the model the lead runs on, where the games are made, and the
+    # AdForge address the ship step registers the game with (it logs in as admin_email / admin_password)
+    studio_model: str = "opus"
+    games_root: str = str(ROOT.parent / "games" / "games")
+    studio_api_url: str = "http://localhost:8000"
+    research_contact: str = ""
+    # YouTube Data API v3 key (free, from Google Cloud): ~20 searches a run for new mobile games; empty = YouTube skipped
+    youtube_api_key: str = ""
+    # Node.js for the Google Play collector (backend/tools/gplay, a maintained scraping library)
+    node_bin: str = "node"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

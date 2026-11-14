@@ -11,7 +11,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from . import clock, errors
 from .config import get_settings
 from .db import SessionLocal
-from .routers import analytics as analytics_router, applications, audit, auth, brands, campaigns, creatives, media, runtime
+from .routers import analytics as analytics_router, applications, audit, auth, brands, campaigns, creatives, media, research, runtime, studio
 from .services import analytics
 from .services.runtime import reconcile_all
 
@@ -78,7 +78,7 @@ def create_app() -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origin_list, allow_methods=["*"], allow_headers=["*"], expose_headers=["ETag", "Content-Disposition", "X-AdForge-Report"])
     app.add_middleware(OpenReadCors)
     for r in (auth.router, applications.router, creatives.router, campaigns.router, brands.router, audit.router, runtime.router, media.router,
-              analytics_router.router):
+              analytics_router.router, research.router, studio.router):
         app.include_router(r)
 
     @app.get("/health", tags=["meta"])

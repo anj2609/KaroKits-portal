@@ -467,3 +467,93 @@ class LiftAnswer(Base):
     arm: Mapped[str | None] = mapped_column(String(8), nullable=True)
     answer: Mapped[int | None] = mapped_column(Integer, nullable=True)
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+
+
+# ---------- game idea research (docs/ideas-spec.md §9) ----------
+RESEARCH_STATUSES = ("queued", "collecting", "mechanics", "ideas", "scoring", "done", "failed")
+IDEA_STATUSES = ("candidate", "top", "picked", "rejected", "own")
+
+
+class ResearchRun(Base):
+    """One research run: collection (code), mechanics and ideas (Claude), checks and score (code). Its files live in
+    folder; log_path is the Claude run's stream-json log when AdForge started it (pid is that process)."""
+    __tablename__ = "research_runs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    status: Mapped[str] = mapped_column(String(12), default="queued")
+    focus: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_by: Mapped[str] = mapped_column(String(254), default="")
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now, onupdate=_now)
+    step: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    folder: Mapped[str] = mapped_column(String(1024))
+    sources: Mapped[list] = mapped_column(Json, default=list)
+    counts: Mapped[dict] = mapped_column(Json, default=dict)
+    log_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    pid: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    __table_args__ = (CheckConstraint("status in ('queued','collecting','mechanics','ideas','scoring','done','failed')",
+                                      name="ck_research_run_status"),
+                      Index("ix_research_runs_started", "started_at"))
+
+
+class ResearchChartRank(Base):
+    """A run's store chart positions, so the next run can tell what is new or climbing (and rating counts, a growth proxy).
+    store: apple (App Store) or play (Google Play); a rank is only ever compared with the same store's chart."""
+    __tablename__ = "research_chart_ranks"
+    id: Mapped[int] = mapped_column(_Big, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("research_runs.id", ondelete="CASCADE"), index=True)
+    store: Mapped[str] = mapped_column(String(8), default="apple", server_default="apple")
+    country: Mapped[str] = mapped_column(String(2))
+    chart: Mapped[str] = mapped_column(String(12))  # free | grossing | new | lookup (rating count only)
+    genre: Mapped[str] = mapped_column(String(8))
+    app_id: Mapped[str] = mapped_column(String(160), index=True)  # Google Play ids are package names (com.studio.game...)
+    name: Mapped[str] = mapped_column(String(300))
+    rank: Mapped[int] = mapped_column(Integer)
+    release_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    rating_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class GameIdea(Base):
+    """A scored idea from a run (run_id) or one of our own (run_id null). data is the idea as written; evidence holds its
+    why_now and similar games resolved against the run's signals when it was checked."""
+    __tablename__ = "game_ideas"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("research_runs.id", ondelete="CASCADE"), nullable=True, index=True)
+    rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="candidate")
+    title: Mapped[str] = mapped_column(String(200))
+    data: Mapped[dict] = mapped_column(Json, default=dict)
+    evidence: Mapped[dict] = mapped_column(Json, default=dict)
+    checks: Mapped[dict] = mapped_column(Json, default=dict)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    score: Mapped[float] = mapped_column(Float, default=0)
+    breakdown: Mapped[dict] = mapped_column(Json, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    decided_by: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    __table_args__ = (CheckConstraint("status in ('candidate','top','picked','rejected','own')", name="ck_game_idea_status"),
+                      CheckConstraint("rank is null or rank between 1 and 5", name="ck_game_idea_rank"),
+                      Index("ix_game_ideas_status", "status"))
+
+
+class StudioBuild(Base):
+    """One studio build: `claude -p "/make-game requests/<game_id>.json"` in the studio folder, started from an idea
+    (docs/studio-spec.md). log_path is its stream-json log (the factory floor is read from it); pid is that process."""
+    __tablename__ = "studio_builds"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    game_id: Mapped[str] = mapped_column(String(40), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    idea_id: Mapped[str | None] = mapped_column(ForeignKey("game_ideas.id", ondelete="SET NULL"), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(12), default="queued")
+    started_by: Mapped[str] = mapped_column(String(254), default="")
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now, onupdate=_now)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request: Mapped[dict] = mapped_column(Json, default=dict)
+    log_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    pid: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    __table_args__ = (CheckConstraint("status in ('queued','building','done','failed','stopped')", name="ck_studio_build_status"),
+                      Index("ix_studio_builds_started", "started_at"))

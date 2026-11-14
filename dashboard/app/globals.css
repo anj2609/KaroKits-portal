@@ -43,3 +43,12 @@ body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiase
   main { max-width: none !important; padding: 0 !important; }
   @page { margin: 14mm; }
 }
+
+/* The Idea Lab and the Studio floor: one black room, whatever the system theme (components inside read these). */
+.lab {
+  --bg: 16 18 23; --surface: 21 23 28; --subtle: 31 34 41; --line: 42 46 54; --ink: 236 229 216; --muted: 163 168 177;
+  --brand: 217 199 166; --brand-soft: 46 42 34; --brand-ink: 20 22 27;
+  --ok: 159 208 138; --ok-soft: 22 48 31; --warn: 240 185 85; --warn-soft: 51 41 15;
+  --bad: 229 147 132; --bad-soft: 58 26 26; --info: 160 180 220; --info-soft: 30 38 56;
+  background: rgb(var(--bg)); color: rgb(var(--ink)); color-scheme: dark;
+}

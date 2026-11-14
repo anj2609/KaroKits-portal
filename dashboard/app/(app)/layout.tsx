@@ -1,5 +1,5 @@
 "use client";
-import { Activity, AppWindow, BarChart3, Image as ImageIcon, Megaphone, Tags } from "lucide-react";
+import { Activity, AppWindow, BarChart3, Factory, Image as ImageIcon, Lightbulb, Megaphone, Tags } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
@@ -8,6 +8,8 @@ import { Button, cx } from "@/components/ui";
 const NAV = [
   { href: "/applications", label: "Apps", icon: AppWindow },
   { href: "/creatives", label: "Ads", icon: ImageIcon },
+  { href: "/ideas", label: "Ideas", icon: Lightbulb },
+  { href: "/studio", label: "Studio", icon: Factory },
   { href: "/brands", label: "Brands", icon: Megaphone },
   { href: "/asset-types", label: "Asset types", icon: Tags },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
@@ -41,7 +43,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <Button size="sm" className="mt-2" onClick={signOut}>Sign out</Button>
         </div>
       </aside>
-      <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+      {path.startsWith("/studio") || path.startsWith("/ideas")
+        ? <main className="lab min-h-screen w-full">{children}</main>
+        : <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-8 sm:py-8">{children}</main>}
     </div>
   );
 }
