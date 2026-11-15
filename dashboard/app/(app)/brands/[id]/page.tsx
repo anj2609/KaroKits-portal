@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { Picker } from "@/components/Picker";
 import { BOX_STATUS, PARTS, ROLE_NAMES, ROW_STATUS, SLOT_STATUS, kindRule, type Industry, type Kind } from "@/lib/brands";
 import { useLoad } from "@/lib/hooks";
 import { Badge, Button, Card, Chip, Empty, ErrorNote, Field, Input, Modal, PageHeader, Select, Spinner, cx, useToast } from "@/components/ui";
@@ -113,7 +114,6 @@ function Row({ brand, row, onDone }: { brand: any; row: any; onDone: () => void 
  * industries supply can't be picked (the server checks the same). */
 function AlsoCovers({ brand, kinds, industries, editable, onDone }: { brand: any; kinds: Kind[]; industries: Industry[]; editable: boolean; onDone: () => void }) {
   const toast = useToast();
-  const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const value: string[] = brand.also_covers ?? [];
   const ind = industries.find((i) => i.industry === brand.industry);
@@ -122,11 +122,9 @@ function AlsoCovers({ brand, kinds, industries, editable, onDone }: { brand: any
   const risky = new Set(industries.filter((i) => i.sensitive).flatMap((i) => i.asset_kinds).filter((k) => !safe.has(k)));
   const options = kinds.filter((k) => k.is_active !== false && !k.universal && !ind?.asset_kinds.includes(k.key) && !value.includes(k.key)
     && !(brand.excluded_kinds ?? []).includes(k.key) && !risky.has(k.key));
-  const term = q.trim().toLowerCase();
-  const matches = term ? options.filter((k) => k.name.toLowerCase().includes(term) || k.key.includes(term)).slice(0, 8) : [];
   async function save(next: string[]) {
     setBusy(true);
-    try { await api.patch(`/brands/${brand.id}`, { also_covers: next }); setQ(""); toast("Saved"); onDone(); }
+    try { await api.patch(`/brands/${brand.id}`, { also_covers: next }); toast("Saved"); onDone(); }
     catch (e) { toast((e as Error).message, "err"); }
     finally { setBusy(false); }
   }
@@ -141,17 +139,9 @@ function AlsoCovers({ brand, kinds, industries, editable, onDone }: { brand: any
           {editable && <button aria-label={`Remove ${name(k)}`} disabled={busy} className="hover:text-bad" onClick={() => save(value.filter((x) => x !== k))}><X size={12} /></button>}
         </span>))}
       {editable && (
-        <div className="relative">
-          <Input value={q} disabled={busy} onChange={(e) => setQ(e.target.value)} placeholder="Add an asset type…" className="h-8 w-52 py-1 text-sm"
-            onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) save([...value, matches[0].key]); }} />
-          {matches.length > 0 && (
-            <div className="absolute left-0 top-full z-10 mt-1 w-64 overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-              {matches.map((k) => (
-                <button key={k.key} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-subtle" onClick={() => save([...value, k.key])}>
-                  {k.name} <span className="text-xs text-muted">{k.size}</span></button>))}
-            </div>)}
-          {term && !matches.length && <div className="absolute left-0 top-full z-10 mt-1 w-64 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-muted shadow-card">No asset type to add matches "{q.trim()}"</div>}
-        </div>)}
+        <Picker label="Add an asset type" placeholder="Add an asset type" searchable disabled={busy} value={undefined}
+          empty="Every other type is already covered"
+          options={options.map((k) => ({ value: k.key, label: k.name, hint: k.size }))} onChange={(k) => save([...value, k])} />)}
     </div>
   );
 }
