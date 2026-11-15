@@ -213,9 +213,14 @@ def test_headless_runs_wait_for_slow_background_agents():
 
 
 def test_floor_shows_an_agent_the_lead_sent_back_as_working(tmp_path):
-    lines = LOG + [note("a4"), agent_call("a7", "qa-tester"), note("a7"), write_by("a7", "D:/g/tests/x.spec.ts")]
+    restart = ev(type="system", subtype="task_started", tool_use_id="a7", subagent_type="qa-tester", description="QA: Fizz")
+    late = write_by("a7", "D:/g/tests/x.spec.ts")  # its last actions can be logged after its "finished" event
+    lines = LOG + [note("a4"), agent_call("a7", "qa-tester"), note("a7"), late]
     rooms = {r["key"]: r for r in floor.rooms(floor.read(_log(tmp_path, lines)), running=True, build_status="building")}
-    assert rooms["qa"]["state"] == "working"  # it finished once, then the lead's SendMessage set it going again
+    assert rooms["qa"]["state"] == "done"  # stray late actions do not make a finished agent "working"
+    lines = lines + [restart]
+    rooms = {r["key"]: r for r in floor.rooms(floor.read(_log(tmp_path, lines)), running=True, build_status="building")}
+    assert rooms["qa"]["state"] == "working"  # the lead sent it back: a new task_started
     rooms = {r["key"]: r for r in floor.rooms(floor.read(_log(tmp_path, lines + [note("a7")])), running=True, build_status="building")}
     assert rooms["qa"]["state"] == "done"
 

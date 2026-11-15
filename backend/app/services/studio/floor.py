@@ -127,7 +127,6 @@ def read(log: Path | str | None) -> dict:
                 if parent:
                     t = tasks.get(parent)
                     if t is not None:
-                        t.state = "working"  # an agent the lead sent back (SendMessage) is working again
                         t.tools += 1
                         t.last = friendly(name, inp)
                         if name in ("Write", "Edit", "MultiEdit", "NotebookEdit") and inp.get("file_path"):
@@ -161,7 +160,8 @@ def read(log: Path | str | None) -> dict:
                 elif tid in tasks and "launched" not in body.lower()[:200]:
                     tasks[tid].state = "failed" if c.get("is_error") else "done"  # a foreground agent's report
         elif typ == "system" and sub == "task_started" and ev.get("subagent_type") in _BY_AGENT:
-            tasks.setdefault(ev.get("tool_use_id", ""), _Task(_BY_AGENT[ev["subagent_type"]], _job(ev.get("description", ""))))
+            t = tasks.setdefault(ev.get("tool_use_id", ""), _Task(_BY_AGENT[ev["subagent_type"]], _job(ev.get("description", ""))))
+            t.state = "working"  # started, or sent back by the lead (SendMessage): a restart is its own task_started
         elif typ == "system" and sub == "task_progress" and ev.get("tool_use_id") in tasks:
             t = tasks[ev["tool_use_id"]]
             t.tools = max(t.tools, int((ev.get("usage") or {}).get("tool_uses") or 0))
