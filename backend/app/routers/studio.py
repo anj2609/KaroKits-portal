@@ -1,6 +1,7 @@
 """The studio (docs/studio-spec.md): "Build this" on an idea starts a game build in the background; the factory floor
 reads each build's rooms. Starting and stopping need an admin; the viewer role may watch."""
 import threading
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -81,6 +82,30 @@ def start_build(body: BuildIn, user: User = Depends(require("admin")), db: Sessi
             raise ApiError(503, "cannot_start", str(e), {"build_id": b.id}) from None
         audit.record(db, user.email, "studio.build", "studio_build", b.id, detail={"game_id": b.game_id, "idea_id": idea.id,
                                                                                     "new_asset_types": added})
+        db.commit()
+    return builds.out(b, True)
+
+
+@router.post("/builds/{build_id}/resume")
+def resume_build(build_id: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Carry on a failed or stopped build from where it stopped: the same build and log, a new Claude run told to skip
+    the finished steps. One build at a time."""
+    b = _build(db, build_id)
+    if b.status not in ("failed", "stopped"):
+        raise conflict("not_stopped", f"{b.title} is {b.status}: only a failed or stopped build can be resumed")
+    if not builds.game_dir(b.game_id).is_dir():
+        raise conflict("no_game_folder", f"{builds.game_dir(b.game_id)} is gone: nothing to resume")
+    with _start_lock:
+        for other in db.scalars(select(StudioBuild).where(StudioBuild.status.in_(builds.ACTIVE))):
+            if builds.refresh(db, other):
+                raise conflict("build_in_progress", f"{other.title} is still being built", {"build_id": other.id})
+        step = builds.resume_step(b)
+        try:
+            b.pid = builds.launch(b.game_id, Path(b.log_path), resume_from=step)
+        except (builds.BuildError, OSError) as e:
+            raise ApiError(503, "cannot_start", str(e), {"build_id": b.id}) from None
+        b.status, b.error, b.finished_at = "building", None, None
+        audit.record(db, user.email, "studio.resume", "studio_build", b.id, detail={"from": step})
         db.commit()
     return builds.out(b, True)
 

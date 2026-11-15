@@ -192,7 +192,7 @@ export default function IdeasPage() {
       {runs.error ? <div className="px-4 pt-4 sm:px-7"><ErrorNote error={runs.error} /></div> : null}
       {run.error ? <div className="px-4 pt-4 sm:px-7"><ErrorNote error={run.error} /></div> : null}
 
-      <svg role="img" aria-label="The Idea Lab: a research run's five steps" viewBox={`0 0 ${L.w} ${L.h}`}
+      <svg role="img" aria-label="The Idea Lab: a research run's five steps" viewBox={`${L.x} 0 ${L.w} ${L.h}`}
         className="mx-auto block h-auto max-h-[56vh] w-full max-w-[1500px] px-2" style={{ fontFamily: "Inter, 'Segoe UI', Arial, sans-serif" }}
         dangerouslySetInnerHTML={{ __html: svg }} />
 

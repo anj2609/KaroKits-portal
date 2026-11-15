@@ -1,8 +1,7 @@
 """The sources (docs/ideas-spec.md §2). Each collector returns (status, items): status is
 {"key", "ok", "items", "error"} (plus "skipped": true for a source that is not configured); a source whose every
 request failed is ok=false with the error, never filled in. Our games are played on phones, so the market read is
-MOBILE: the App Store and Google Play casual, puzzle and word charts, and YouTube's new mobile game videos; the HTML5
-web portals are a minor signal. Only titles, summaries and short review texts are kept: no reviewer or poster names."""
+MOBILE: the App Store and Google Play casual, puzzle and word charts; the HTML5 web portals are a minor signal. Only titles, summaries and short review texts are kept: no reviewer or poster names."""
 import json
 import re
 import shutil
@@ -25,10 +24,6 @@ PLAY_LANG = {"us": "en", "gb": "en", "in": "en", "br": "pt", "de": "de", "jp": "
 GENRE_NAMES = {**GENRES, "6014": "Games", "casual": "Casual", "puzzle": "Puzzle", "word": "Word"}
 STORE_NAMES = {"apple": "App Store", "play": "Google Play"}
 GPLAY_DIR = ROOT / "backend" / "tools" / "gplay"
-YT_SEARCH = "https://www.googleapis.com/youtube/v3/search"
-YT_VIDEOS = "https://www.googleapis.com/youtube/v3/videos"
-YT_DAYS = 14
-YT_PER_SEARCH = 10
 CHARTS = {"free": "topfreeapplications", "grossing": "topgrossingapplications"}
 NEW_COUNTRIES = ("us", "gb")
 NEWS_FEEDS = ("https://www.gamerefinery.com/feed/", "https://mobilegamer.biz/feed/", "https://www.pocketgamer.biz/rss/",
@@ -371,52 +366,6 @@ def play_reviews(run, apps: list[dict], low_max: int = 8, high_max: int = 4) -> 
                      "url": f"https://play.google.com/store/apps/details?id={r['app_id']}&showAllReviews=true"})
     errs = [str(e) for e in out.get("errors") or []]
     return status("play_reviews", max(0, len(apps) - len(errs)), errs, len(rows)), rows
-
-
-# ---------- YouTube (Data API v3, a free key) ----------
-def youtube_skipped() -> dict:
-    return {"key": "youtube", "ok": False, "skipped": True, "items": 0, "error": "skipped: no YOUTUBE_API_KEY"}
-
-
-def youtube(f: Fetcher, key: str, terms: list[str], now: datetime) -> tuple[dict, list[dict]]:
-    """The most viewed videos of the last 14 days for each search term, then their view counts. The key goes only to
-    Google's API: it is never stored or printed (a failed request is named by its HTTP status alone)."""
-    if not key:
-        return youtube_skipped(), []
-    after = (now - timedelta(days=YT_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    vids: dict[str, dict] = {}
-    ok, fail = 0, []
-    for term in terms:
-        url = (f"{YT_SEARCH}?part=snippet&type=video&order=viewCount&maxResults={YT_PER_SEARCH}&publishedAfter={after}"
-               f"&q={quote(term)}&key={quote(key)}")
-        try:
-            data = f.json(url, retries=1)
-            ok += 1
-        except FetchError as e:
-            fail.append(f"search {term!r}: {e}")
-            continue
-        for it in data.get("items") or []:
-            vid = _label(it, "id", "videoId")
-            sn = it.get("snippet") or {}
-            if vid and vid not in vids:
-                vids[vid] = {"video_id": vid, "title": clean(sn.get("title"), 200), "channel": clean(sn.get("channelTitle"), 80),
-                             "description": clean(sn.get("description"), 300), "published": str(sn.get("publishedAt") or "")[:10],
-                             "term": term, "views": None}
-    ids = list(vids)
-    for i in range(0, len(ids), 50):
-        try:
-            data = f.json(f"{YT_VIDEOS}?part=statistics&id={','.join(ids[i:i + 50])}&key={quote(key)}", retries=1)
-            ok += 1
-        except FetchError as e:
-            fail.append(f"videos: {e}")
-            continue
-        for it in data.get("items") or []:
-            try:
-                vids[it["id"]]["views"] = int((it.get("statistics") or {}).get("viewCount"))
-            except (KeyError, TypeError, ValueError):
-                pass
-    items = [v for v in vids.values() if v["title"]]
-    return status("youtube", ok, fail, len(items)), items
 
 
 def fetcher() -> Fetcher:

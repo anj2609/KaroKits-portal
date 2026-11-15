@@ -137,38 +137,58 @@ def prepare(db: Session, idea: GameIdea, started_by: str) -> tuple[dict, list[st
 
 
 # ---------- the Claude run ----------
-def command(claude: str, gid: str) -> list[str]:
+def command(claude: str, gid: str, resume_from: str | None = None) -> list[str]:
     s = get_settings()
     root = Path(s.games_root).parent  # D:/games: the games and the hub
-    return [claude, "-p", f"/make-game requests/{gid}.json", "--permission-mode", "auto",
+    prompt = f"/make-game requests/{gid}.json" + (f' resume from "{resume_from}"' if resume_from else "")
+    return [claude, "-p", prompt, "--permission-mode", "auto",
             "--output-format", "stream-json", "--verbose", "--model", s.studio_model,
             "--add-dir", str(root).replace("\\", "/"), "--add-dir", str(ROOT).replace("\\", "/")]
 
 
 def env() -> dict:
     s = get_settings()
-    return {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1",
+    # CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0: wait for background agents however long they take (headless runs
+    # otherwise stop an agent that is still working 10 minutes after the lead's last message)
+    return {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0",
             "ADFORGE_EMAIL": s.admin_email, "ADFORGE_PASSWORD": s.admin_password, "ADFORGE_API": s.studio_api_url}
 
 
-def launch(gid: str, log: Path) -> int:
+def launch(gid: str, log: Path, resume_from: str | None = None) -> int:
+    """Start /make-game in the background. A resumed build appends to the same log, so the floor keeps the rooms
+    already done."""
     claude = jobs.find_claude()
     if not claude:
         raise BuildError("The Claude Code command line was not found (set CLAUDE_BIN)")
     cwd = studio_dir()
     if not cwd.is_dir():
         raise BuildError(f"The studio folder {cwd} does not exist")
-    cmd = command(claude, gid)
+    cmd = command(claude, gid, resume_from)
     log.parent.mkdir(parents=True, exist_ok=True)
     flags = (subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW) if os.name == "nt" else 0
-    with open(log, "wb") as out:
-        out.write(f"$ claude -p \"{cmd[2]}\" (in {cwd})\n\n".encode())
+    with open(log, "ab" if resume_from else "wb") as out:
+        out.write(f"\n$ claude -p \"{cmd[2]}\" (in {cwd})\n\n".encode())
         out.flush()
         proc = subprocess.Popen(cmd, cwd=cwd, env=env(), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 creationflags=flags, start_new_session=os.name != "nt")
     with jobs._lock:
         jobs._procs[proc.pid] = proc
     return proc.pid
+
+
+RESUME_STEPS = {"scout": "Style and brief", "designer": "Style and brief", "gameplay": "Foundation", "artist": "Foundation",
+                "ui": "Foundation", "qa": "Checks", "ship": "Ship"}
+
+
+def resume_step(b: StudioBuild) -> str:
+    """Where a stopped build picks up: the step the lead last reported, else the first room not done."""
+    parsed = parsed_log(b.log_path)
+    if parsed.get("step"):
+        return parsed["step"]
+    for r in floor.rooms(parsed, running=False, build_status="failed"):
+        if r["state"] != "done":
+            return RESUME_STEPS.get(r["key"], "Checks")
+    return "Ship"
 
 
 def log_path(gid: str, build_id: str) -> Path:
@@ -244,4 +264,7 @@ def out(b: StudioBuild, running: bool, with_floor: bool = True) -> dict:
         parsed = parsed_log(b.log_path)
         o["rooms"] = floor.rooms(parsed, running=running, build_status=b.status, facts={"pictures": pictures(b.game_id)})
         o["claude"] = {"minutes": parsed["minutes"], "cost_usd": parsed["cost_usd"], "step": parsed["step"]}
+        end = b.finished_at if not running and b.finished_at else clock.now()
+        o["lead"] = {**floor.lead(parsed, o["rooms"], running=running, build_status=b.status),
+                     "minutes": max(0, int((end - b.started_at).total_seconds() // 60)) if b.started_at else None}
     return o

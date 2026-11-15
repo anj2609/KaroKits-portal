@@ -23,3 +23,10 @@ app-factory/
 
 # local logs
 *.log
+
+# the studio (agents, skills, rules, kit, style cards) is versioned; its run data is not
+!studio/.claude/
+studio/research/
+studio/process/
+studio/requests/
+studio/kits/**/node_modules/

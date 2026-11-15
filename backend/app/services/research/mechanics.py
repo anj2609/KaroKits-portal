@@ -94,16 +94,3 @@ def family_games(fam: str, mechanics: dict[str, dict], signals: dict[str, dict])
             names.add(name_key(s.get("title", "")))
     names.discard("")
     return names
-
-
-def youtube_buzz(m: dict | None, signals: dict[str, dict]) -> tuple[int, int]:
-    """(videos, total views) of this run's YouTube signals that mention the mechanic's action."""
-    if not m:
-        return 0, 0
-    n = views = 0
-    for s in signals.values():
-        if s.get("source") == "youtube" and vocab.matches_mechanic(m, _text(s)):
-            n += 1
-            v = (s.get("meta") or {}).get("views")
-            views += v if isinstance(v, int) else 0
-    return n, views

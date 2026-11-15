@@ -6,14 +6,14 @@ proven **mechanics** (never the games), combine a proven mechanic + one fresh tw
 check hard in code, score, show the top 5. A person picks; the ranking is advice.
 
 Our games are casual portrait one-thumb games played on **phones** (HTML5 inside our Android-first hub app), so
-the market we read is **mobile**: the App Store and Google Play casual, puzzle and word charts, and YouTube. HTML5 web
+the market we read is **mobile**: the App Store and Google Play casual, puzzle and word charts (YouTube is deliberately not a source). HTML5 web
 portals are a minor signal. Free sources only; no X/Twitter.
 
 No mock or sample data anywhere. A source that fails is reported as failed, never filled in. **Our own data never
 steers the ideas**: no analytics, no brand demand; our games appear only so an idea is not a copy of one of them.
 
 Owners:
-- **studio** (`D:\hub-studio`): `/game-ideas` skill + `market-researcher` agent (the Claude steps);
+- **studio** (`D:\AdForge\studio`): `/game-ideas` skill + `market-researcher` agent (the Claude steps);
 - **server** (`D:\AdForge\backend`): collectors, checks, scoring, storage, API, run button;
 - **dashboard** (`D:\AdForge\dashboard`): the Ideas page.
 
@@ -21,14 +21,20 @@ Owners:
 
 ## 1. One run, step by step
 
-`/game-ideas [run=<id>] [focus words...]` in `D:\hub-studio` (from a terminal, or started by AdForge's button):
+`/game-ideas [run=<id>] [focus words...]` in `D:\AdForge\studio` (from a terminal, or started by AdForge's button):
 
 1. **Collect** (code): `D:/AdForge/backend/.venv/Scripts/python D:/AdForge/backend/scripts/research.py start [--run <id>] [--focus "..."]`
    creates the run in AdForge (or uses the given one), fetches every source, cleans the signals (§2), saves the
-   snapshot, and writes `D:/hub-studio/research/<run_id>/signals.json`, `context.json` and `brief.md` (one short line per
-   useful signal: what the agent reads; signals.json stays the source of truth for the checks).
+   snapshot, and writes `D:/AdForge/studio/research/<run_id>/signals.json`, `context.json` and `brief.md` (one short line per
+   useful signal: what the agent reads; signals.json stays the source of truth for the checks). The brief must fit one
+   Read (25,000 tokens): it is held under 100,000 characters (~18k tokens): rising sections whole, the rest capped
+   (established games as a short list of what is crowded), and over that the least useful sections are trimmed first.
 2. **Mechanics** (Claude, `market-researcher` Job 1): reads brief.md and context.json, writes `mechanics.json`.
-3. **Ideas** (same agent, Job 2): writes `ideas.json`, about 40 ideas from several seeds, at most 3 per mechanic family.
+3. **Screenshots** (code): `... research.py shots <run_id>` saves 2 portrait store screenshots of each mechanic's top
+   2 games (rising first, then most charts x countries; the same game on both stores counts once) to
+   `shots/<mechanic_id>/`, with `shots/index.md`. Links come from the App Store lookup and Google Play's details.
+   Ideas (same agent, Opus, Job 2): looks at the screenshots, then writes `ideas.json`, about 20 ideas, designed fun
+   first (`fun`, `replay`, `idle`), ad objects chosen last; at most 3 per mechanic family.
 4. **Pairs** (code): `... research.py pairs <run_id>` runs the checks and writes `pairs.json`: pairs among the ideas that
    pass (each in about 6 pairs, balanced, shuffled with the run id as the seed).
 5. **Judging** (same agent, Job 3): reads ideas.json + pairs.json, writes `judgements.json` (§6b).
@@ -56,7 +62,6 @@ the run continues; a source that is not configured is listed with `"skipped": tr
 | `play_chart` | Google Play top free and top grossing, GAME_CASUAL, GAME_PUZZLE, GAME_WORD, same 6 countries (English listings) | `backend/tools/gplay/gplay.mjs` (npm `google-play-scraper` 10.1.4), ≥ 1 s between calls, 2 retries |
 | `play_details` | Release date, installs bucket, rating count of the ~150 Play apps in most charts (new/climbing first) | same script, `details` |
 | `play_reviews` | Reviews of the top 8 Play climbers / rising apps (same rule as Apple), in the country's language | same script, `reviews` |
-| `youtube` | ~20 searches (base terms + the charts' top mechanics), last 14 days, by views, then view counts | YouTube Data API v3 (`YOUTUBE_API_KEY` in `.env`; empty = skipped) |
 | `web_gamedistribution` | Newest HTML5 games (minor signal) | GameDistribution catalogue RSS (JSON), retry 3x |
 | `web_itch` | New and popular HTML5 games (minor signal) | `https://itch.io/games/html5/new-and-popular.xml` |
 | `news` | Games-industry analysis | gamerefinery, mobilegamer.biz, pocketgamer.biz, naavik, deconstructoroffun feeds |
@@ -78,7 +83,7 @@ climbing. Older games are labelled `established` in their text and meta (`stage`
 unknown; `rising`: bool); they show what is crowded, not what is rising.
 
 **Cleaning** (before signals.json is written; counts in `cleaning`):
-- gambling and casino games are dropped everywhere (charts, new list, reviews, YouTube, web, news, Reddit): casino,
+- gambling and casino games are dropped everywhere (charts, new list, reviews, web, news, Reddit): casino,
   poker, bingo, teen patti, rummy, pachinko/パチ/スロ, jackpot, vegas, betting, lottery, a casino category, or "slots"
   in a gambling context ("Sort Slot" puzzles stay);
 - news and Reddit: only items from the last 30 days that name a chart game or use a mechanic or genre word.
@@ -86,14 +91,13 @@ unknown; `rising`: bool); they show what is crowded, not what is rising.
 ## 3. `signals.json`
 ```json
 { "run_id": "...", "fetched_at": "ISO", "focus": "...", "first_run": false, "cleaning": {"dropped_gambling": 12, ...},
-  "sources": [{"key": "apple_chart", "ok": true, "items": 3600, "error": null}, {"key": "youtube", "ok": false, "skipped": true, ...}],
+  "sources": [{"key": "apple_chart", "ok": true, "items": 3600, "error": null}],
   "signals": [
     {"id": "s123", "source": "chart_young", "url": "https://apps.apple.com/...", "title": "Meowdoku!",
      "text": "App Store · Puzzle · young, released 2026-10-02 · #1 Casual US (free) · in 4 charts across GB, US · also in 3 charts on Google Play · <summary>",
      "meta": {"store": "apple", "country": "us", "genre": "7003", "rank": 1, "prev_rank": null, "release": "2026-10-02", "app_id": "...",
               "stage": "young", "rising": true, "spread": 4, "spread_total": 7}},
     {"id": "s456", "source": "play_reviews", "url": "...", "title": "Review of Magic Sort! (2★)", "text": "<review ≤400 chars>", "meta": {"store": "play", "stars": 2, "app_id": "..."}},
-    {"id": "s789", "source": "youtube", "url": "https://www.youtube.com/watch?v=...", "title": "...", "text": "by <channel> · 1,234,567 views · published 2026-11-08 · <description>"}
   ] }
 ```
 Charts are summarised per app and store (one signal with its best rank, countries and charts; `spread` = charts x
@@ -129,6 +133,8 @@ Code checks it in `finish` (and `pairs`) and reports what it changed:
 ```json
 { "ideas": [{
    "title": "Fizz Stack", "pitch": "One sentence.",
+   "fun": "the moment that feels good (6+ words)", "replay": "why a 10th run (6+ words)",
+   "idle": "if you do nothing: what happens when the player stops touching the screen for the whole round (6+ words)",
    "mechanic_id": "m1", "core_verb": "stack", "twist": "one fresh twist", "theme": "summer beach",
    "player_action": "one thumb: tap to drop", "run_ends": "when ...", "mode": "levels|endless", "session_seconds": 60,
    "look": "a few words", "themes": ["summer", "party"],
@@ -144,6 +150,9 @@ Code checks it in `finish` (and `pairs`) and reports what it changed:
 `new_objects` (optional; or `ad_objects` entries with `"new": true`): objects the catalogue lacks. Size piece 256x256 /
 bar 512x128 / banner 1024x256 / poster 768x512; shape round/outline/rect. They join the catalogue only when the game
 is built. `self_scores` are only a fallback for §6b.
+`idle` ("If you do nothing"): the player must lose or stay near zero (the board fills, the timer runs out; nothing
+scores by itself); a thinking game may say "nothing happens, the level waits". An idea whose game would progress or
+score with no input plays itself and is dropped (and fails the `idle` check).
 
 ### 6b. `pairs.json` (code) and `judgements.json` (agent)
 ```json
@@ -156,10 +165,11 @@ needs `pairs` again; `pairs` moves an older judgements.json to judgements.previo
 ## 7. Checks (code, in `finish`); a failing idea is kept with its reasons, never silently dropped
 | check | rule |
 |---|---|
-| `schema` | all fields present and of the right type |
+| `schema` | all fields present and of the right type; `fun`, `replay` and `idle` at least 6 words each (optional for your own ideas) |
 | `evidence` | ≥ 2 `why_now` items; every `signal_id` exists in this run; every `quote` (normalised) appears in that signal's title + text, has ≥ 3 words, and shares a meaningful word (stemmed, synonyms, no stop words) with the idea's core verb / mechanic action, player action, theme or ad objects; the items come from ≥ 2 different URLs |
 | `objects` | ≥ 4 objects (catalogue kinds + valid new objects); ≥ 1 you play with (role play_piece, reward or power_up, or a new object marked as the piece), never only surfaces; ≥ 1 universal; none a background. A new object must have all its fields, not be a background, not be a functional item whose look says what it does (magnet, shield, bomb...) unless it is a product, and not duplicate a catalogue kind (then: use the existing key) |
 | `format` | `session_seconds` 30–120; `player_action` mentions one thumb / tap / swipe / drag; mode levels or endless |
+| `idle` | the "if you do nothing" line must not say the game still scores or progresses: it fails when it names scoring or progress (score, points, win, earn, progress, clear, complete, fill, collect, grow...) and no loss or negation word at all (lose, fail, ends, over, runs out, topples, no, not, never, nothing, zero, stays, waits...), or when one clause says the score goes on by itself ("you still score", "points add up on their own") without a negation. Conservative word heuristics; required for researched ideas, passes when an own idea leaves it out |
 | `original` | no chart game's whole name; text similarity to every chart game's summary and to each of our games' description < 0.55 |
 | `distinct` | similarity to every other idea in this run < 0.7 (the higher-scored one is kept) |
 | `family_cap` | at most 3 ideas per mechanic family (the 3 best-scored that pass everything else); the rest fail with "too many ideas of the same kind" |
@@ -172,10 +182,10 @@ Zuma; text similarity ≥ 0.25 to its description, or 3 of its key action words)
 ## 8. Score (code, 100 points; shown with a breakdown)
 | part | points | from |
 |---|---|---|
-| proof the mechanic is rising | 25 | its checked mechanic's young / new / climbing / under-a-year games on both stores (up to 15; established games 0.5 each), their spread in charts x countries (up to 5), YouTube videos about the mechanic and their views (up to 5); web-only = unproven, at most 5 |
+| proof the mechanic is rising | 25 | its checked mechanic's young / new / climbing / under-a-year games on both stores (up to 15; established games 0.5 each), their spread in charts x countries (up to 10); web-only = unproven, at most 5 |
 | 3-second hook | 15 | pairwise judgements (Bradley–Terry strength with one virtual win and loss); without judgements the self-score, and the note says so |
 | satisfying feel | 10 | pairwise judgements (same) |
-| session and depth | 15 | depth from the pairwise judgements (10.5) + mode/session fit (4.5) |
+| session and depth | 15 | depth from the pairwise judgements (10.5; an `idle` that lets the game score or progress by itself loses; a game that waits is fine) + mode/session fit (4.5) |
 | brand objects | 15 | number of objects (6), share you play with (4.5), share any brand can supply (4.5); new objects count normally; no demand |
 | buildable by the studio | 10 | `build_effort` low 10 / medium 6 / high 2 |
 | familiar but fresh | 10 | how crowded its mechanic family is in the current charts: distinct chart games (both stores, by name) whose title or own description mentions the family's action. None 3 ("unproven"), 1–3 10; more, by share of all the run's chart games: < 2 % 10, < 4 % 8, < 7 % 6, < 12 % 4, else 2. −3 with a known-game note and a theme-only twist |
@@ -191,7 +201,7 @@ Top 5 = best scores among ideas passing every check, one per mechanic `family` (
   score, breakdown, created_at, decided_by, decided_at, note.
 
 ## 10. API (admin only for runs; viewer may read)
-- `POST /api/v1/admin/research/runs` `{focus?}` → starts `claude -p "/game-ideas run=<id> <focus>"` in `D:\hub-studio` in
+- `POST /api/v1/admin/research/runs` `{focus?}` → starts `claude -p "/game-ideas run=<id> <focus>"` in `D:\AdForge\studio` in
   the background (stream-json log in the run folder). One run at a time (409). `POST /research/runs/{id}/stop`.
 - `GET /api/v1/admin/research/runs`, `GET /research/runs/{id}` → run + `feed` + ideas (top first, then passing, then failing).
 - `GET /api/v1/admin/ideas?status=` ; `POST /api/v1/admin/ideas` (your own idea: same fields as §6, `why_now` optional,

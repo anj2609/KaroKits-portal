@@ -212,12 +212,14 @@ def list_brands(request: Request, _: User = Depends(require("viewer")), db: Sess
 def create_brand(body: BrandIn, request: Request, user: User = Depends(require("editor")), db: Session = Depends(get_db)):
     if db.scalar(select(Brand.id).where(func.lower(Brand.name) == body.name.strip().lower())):
         raise conflict("brand_exists", f"There is already a brand called {body.name.strip()}")
+    excluded = _clean_kinds(db, body.excluded_kinds)
     b = Brand(name=body.name.strip(), industry=body.industry, excluded_app_ids=body.excluded_app_ids,
-              excluded_labels=svc.clean_labels(body.excluded_labels), excluded_kinds=_clean_kinds(db, body.excluded_kinds),
+              excluded_labels=svc.clean_labels(body.excluded_labels), excluded_kinds=excluded,
+              also_covers=kinds_svc.clean_also_covers(db, body.also_covers, body.industry, excluded),
               colours=[c.lower() for c in body.colours], notes=body.notes)
     db.add(b)
     db.flush()
-    audit.record(db, user.email, "brand.create", "brand", b.id, detail={"name": b.name, "industry": b.industry})
+    audit.record(db, user.email, "brand.create", "brand", b.id, detail={"name": b.name, "industry": b.industry, "also_covers": b.also_covers})
     db.commit()
     return _brand_out(db, b, request)
 
@@ -237,9 +239,23 @@ def update_brand(brand_id: str, body: BrandUpdate, request: Request, user: User 
         data["excluded_kinds"] = _clean_kinds(db, data["excluded_kinds"])
     if "colours" in data:
         data["colours"] = [c.lower() for c in data["colours"]]
+    before = list(b.also_covers or [])
+    ind_key = data.get("industry") or b.industry
+    excl = data["excluded_kinds"] if data.get("excluded_kinds") is not None else list(b.excluded_kinds or [])
+    if data.get("also_covers") is not None:
+        data["also_covers"] = kinds_svc.clean_also_covers(db, data["also_covers"], ind_key, excl)
+    else:
+        data.pop("also_covers", None)
+        if "industry" in data or "excluded_kinds" in data:  # what is now the industry's own or excluded is no longer "also"
+            pruned = kinds_svc.prune_also_covers(db, before, ind_key, excl)
+            if pruned != before:
+                data["also_covers"] = pruned
     for k, v in data.items():
         setattr(b, k, v.strip() if isinstance(v, str) and k == "name" else v)
-    audit.record(db, user.email, "brand.update", "brand", b.id, detail={"changed": sorted(data)})
+    detail = {"changed": sorted(data)}
+    if "also_covers" in data:
+        detail["also_covers"] = {"before": before, "after": list(b.also_covers or [])}
+    audit.record(db, user.email, "brand.update", "brand", b.id, detail=detail)
     db.commit()
     return _brand_out(db, b, request)
 

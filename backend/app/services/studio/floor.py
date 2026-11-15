@@ -39,17 +39,68 @@ def _plural(n: int, one: str, many: str | None = None) -> str:
 
 
 class _Task:
-    __slots__ = ("room", "state", "last", "files", "tools")
+    __slots__ = ("room", "state", "last", "files", "tools", "job")
 
-    def __init__(self, room: str):
-        self.room, self.state, self.last, self.files, self.tools = room, "working", "", set(), 0
+    def __init__(self, room: str, job: str = ""):
+        self.room, self.state, self.last, self.files, self.tools, self.job = room, "working", "", set(), 0, job
+
+
+_NAMED = {"game-brief.md": "the brief", "kit.md": "the kit guide", "hub-rules.md": "the hub rules", "index.md": "the index",
+          "check.log": "the check log", "sheet.png": "the screenshots"}
+
+
+def _thing(path: str) -> str:
+    p = str(path or "").replace("\\", "/")
+    base = p.rsplit("/", 1)[-1]
+    low = base.lower()
+    if "/styles/" in p.lower() and low.endswith(".md") and low != "index.md":
+        return "the style card"
+    if low in _NAMED:
+        return _NAMED[low]
+    if low.endswith((".png", ".jpg", ".webp")):
+        return "a picture"
+    return base or "a file"
+
+
+def friendly(name: str, inp: dict) -> str:
+    """What one tool call means, in a few plain words for the floor ("reading the brief", "running the checks")."""
+    if name == "Read":
+        return f"reading {_thing(inp.get('file_path', ''))}"
+    if name in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        return f"writing {_thing(inp.get('file_path', ''))}"
+    if name in ("Glob", "Grep"):
+        return "looking through the code"
+    if name in ("WebSearch", "WebFetch"):
+        return "looking at references"
+    if name == "SendMessage":
+        return "messaging an agent"
+    if name in ("Agent", "Task"):
+        return "starting an agent"
+    if name in ("Bash", "PowerShell"):
+        cmd = str(inp.get("command", "")).lower()
+        for needle, words in (("npm run check", "running the checks"), ("npm run shots", "taking screenshots"),
+                              ("ship-hub-game", "shipping the game"), ("new-hub-game", "setting up the game folder"),
+                              ("studio-status", "reporting progress"), ("npm ci", "installing packages"),
+                              ("npm install", "installing packages"), ("tsc", "type-checking"), ("playwright", "running the tests"),
+                              ("vitest", "running the tests"), ("npm test", "running the tests")):
+            if needle in cmd:
+                return words
+        d = " ".join(str(inp.get("description") or "").split())
+        return _short(d[:1].lower() + d[1:], 36) if d else "running a command"
+    return "working"
+
+
+def _job(desc: str) -> str:
+    """An agent's job title without the game's name ("Rules job for Pop Rush" -> "rules job")."""
+    d = re.sub(r"\s+for\s+.+$", "", " ".join(str(desc or "").split()))
+    return _short(d[:1].lower() + d[1:], 36) if d else ""
 
 
 def read(log: Path | str | None) -> dict:
     """Everything the floor needs from one log: per-room tasks, the ship and check results, the lead's step."""
     tasks: dict[str, _Task] = {}
     out = {"tasks": tasks, "ship": None, "check": None, "step": None, "results": 0, "error": False, "cost_usd": None,
-           "minutes": None, "result": ""}
+           "minutes": None, "result": "", "lead_last": ""}
     if not log:
         return out
     try:
@@ -66,7 +117,7 @@ def read(log: Path | str | None) -> dict:
             continue
         typ, sub = ev.get("type"), ev.get("subtype")
         parent = ev.get("parent_tool_use_id")
-        content = (ev.get("message") or {}).get("content")
+        content = ev["message"].get("content") if isinstance(ev.get("message"), dict) else None
         content = content if isinstance(content, list) else []
         if typ == "assistant":
             for c in content:
@@ -76,12 +127,15 @@ def read(log: Path | str | None) -> dict:
                 if parent:
                     t = tasks.get(parent)
                     if t is not None:
+                        t.state = "working"  # an agent the lead sent back (SendMessage) is working again
                         t.tools += 1
+                        t.last = friendly(name, inp)
                         if name in ("Write", "Edit", "MultiEdit", "NotebookEdit") and inp.get("file_path"):
                             t.files.add(str(inp["file_path"]).replace("\\", "/").lower())
                     continue
+                out["lead_last"] = friendly(name, inp)
                 if name in ("Agent", "Task") and inp.get("subagent_type") in _BY_AGENT:
-                    tasks.setdefault(tid, _Task(_BY_AGENT[inp["subagent_type"]]))
+                    tasks.setdefault(tid, _Task(_BY_AGENT[inp["subagent_type"]], _job(inp.get("description", ""))))
                 elif name in ("Bash", "PowerShell"):
                     cmd = str(inp.get("command", ""))
                     if _SHIP.search(cmd):
@@ -107,10 +161,9 @@ def read(log: Path | str | None) -> dict:
                 elif tid in tasks and "launched" not in body.lower()[:200]:
                     tasks[tid].state = "failed" if c.get("is_error") else "done"  # a foreground agent's report
         elif typ == "system" and sub == "task_started" and ev.get("subagent_type") in _BY_AGENT:
-            tasks.setdefault(ev.get("tool_use_id", ""), _Task(_BY_AGENT[ev["subagent_type"]]))
+            tasks.setdefault(ev.get("tool_use_id", ""), _Task(_BY_AGENT[ev["subagent_type"]], _job(ev.get("description", ""))))
         elif typ == "system" and sub == "task_progress" and ev.get("tool_use_id") in tasks:
             t = tasks[ev["tool_use_id"]]
-            t.last = ev.get("description") or t.last
             t.tools = max(t.tools, int((ev.get("usage") or {}).get("tool_uses") or 0))
         elif typ == "system" and sub == "task_notification" and ev.get("tool_use_id") in tasks:
             st = str(ev.get("status") or "")
@@ -120,7 +173,7 @@ def read(log: Path | str | None) -> dict:
             out["error"] = bool(ev.get("is_error")) or sub not in (None, "success")
             out["result"] = _short(ev.get("result", ""), 600)
             if isinstance(ev.get("total_cost_usd"), (int, float)):
-                out["cost_usd"] = round((out["cost_usd"] or 0) + float(ev["total_cost_usd"]), 2)
+                out["cost_usd"] = round(float(ev["total_cost_usd"]), 2)  # a running total for the whole session
             if isinstance(ev.get("duration_ms"), (int, float)):
                 out["minutes"] = round((out["minutes"] or 0) + ev["duration_ms"] / 60000, 1)
     return out
@@ -163,7 +216,7 @@ def rooms(parsed: dict, *, running: bool, build_status: str, facts: dict | None 
             st, line = "waiting", "waiting"
         elif any(t.state == "working" for t in ts):
             cur = [t for t in ts if t.state == "working"][-1]
-            st, line = "working", _short(cur.last) if cur.last else "starting"
+            st, line = "working", cur.last or cur.job or "starting"
             if not running:
                 st, line = ("done", _done_line(key, files, facts)) if build_status == "done" else ("failed", "stopped")
         elif ts[-1].state == "failed":
@@ -172,3 +225,16 @@ def rooms(parsed: dict, *, running: bool, build_status: str, facts: dict | None 
             st, line = "done", _done_line(key, files, facts)
         out.append({"key": key, "name": name, "step": i, "agent": agent, "state": st, "line": line, "runs": len(ts)})
     return out
+
+
+def lead(parsed: dict, rooms_: list[dict], *, running: bool, build_status: str) -> dict:
+    """The lead's room in the middle of the floor: {state, line, step, talking}. talking = the rooms working now."""
+    working = [r["name"] for r in rooms_ if r["state"] == "working"]
+    if running:
+        state = "working"
+        line = (f"{len(working)} rooms working at once" if len(working) > 1 else
+                f"waiting on {working[0]}" if working else parsed.get("lead_last") or "starting")
+    else:
+        state = {"done": "done", "failed": "failed", "stopped": "failed"}.get(build_status, "waiting")
+        line = {"done": "game shipped", "failed": "build stopped", "waiting": "waiting"}[state]
+    return {"state": state, "line": _short(line), "step": parsed.get("step") or "", "talking": working}

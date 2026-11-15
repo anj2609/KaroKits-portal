@@ -74,7 +74,8 @@ async function details(job, call) {
       const d = await call(() => gplay.app({ appId: a.appId, country: a.country || "us", lang: a.lang || "en" }));
       results.push({ app_id: d.appId, name: d.title, released: iso(d.released), installs: d.installs || null,
         min_installs: d.minInstalls ?? null, ratings: d.ratings ?? null, score: d.score ?? null, genre: d.genre || "",
-        genre_id: d.genreId || "", summary: d.summary || "", url: d.url, updated: d.updated ? iso(d.updated) : null });
+        genre_id: d.genreId || "", summary: d.summary || "", url: d.url, updated: d.updated ? iso(d.updated) : null,
+        screenshots: (d.screenshots || []).slice(0, 6) });
     } catch (e) {
       errors.push(`${a.appId}: ${why(e)}`);
     }

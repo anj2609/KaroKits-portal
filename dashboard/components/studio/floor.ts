@@ -147,20 +147,65 @@ Object.assign(DECOR, {
   },
 });
 
-// room origins (the back corner of each floor). Studio: a top row going right, a lower row coming back.
-// Idea Lab: five rooms in one zigzag row.
+// room origins (the back corner of each floor). Studio: the seven rooms in a ring (a circle seen at an angle) with the
+// lead's room in the middle, since the agents work side by side and the lead talks to all of them. Idea Lab: five rooms
+// in one zigzag row.
+const RING = { cx: 700, cy: 401, rx: 560, ry: 265, lift: 66 };  // wide and flat: fits a wide screen, no wasted margin
+const ring = (n: number): Pt[] =>
+  Array.from({ length: n }, (_, i) => { const t = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [RING.cx + RING.rx * Math.cos(t), RING.cy + RING.ry * Math.sin(t) - RING.lift] as Pt; });
 export const LAYOUTS = {
-  studio: { origins: [[330, 108], [610, 100], [890, 108], [1030, 318], [750, 326], [470, 318], [190, 326]] as Pt[], w: 1220, h: 590, titleY: 562 },
-  lab: { origins: [[150, 92], [380, 192], [610, 92], [840, 192], [1070, 92]] as Pt[], w: 1220, h: 420, titleY: 402 },
+  studio: { origins: ring(7), x: 20, w: 1360, h: 748, titleY: null as number | null, center: [RING.cx, RING.cy - RING.lift] as Pt | null },
+  lab: { origins: [[150, 92], [380, 192], [610, 92], [840, 192], [1070, 92]] as Pt[], x: 0, w: 1220, h: 420, titleY: 402 as number | null, center: null as Pt | null },
 };
 export const VIEW = LAYOUTS.studio;
 
-function tag(t: Pt, text: string, dot: string, edge: string) {
-  const w = 18 + text.length * 7.2;
-  return `<g transform="translate(${f(t[0] - w / 2)},${f(t[1] - 118)})"><rect width="${f(w)}" height="15" rx="2" fill="${col.bg}" stroke="${edge}" stroke-width="0.8"/><circle cx="9" cy="7.5" r="2.6" fill="${dot}" class="${text === "WORKING" ? "pulse" : ""}"/><text x="16" y="10.6" font-size="8" letter-spacing="1.6" fill="${col.cream}" font-weight="600">${text}</text></g>`;
+/** The lead's room in the middle of the Studio floor. */
+export type Lead = { state: RoomState; line: string; step: string; talking: string[]; minutes: number | null };
+
+/** The status card above a room's robot: what it is doing now, or what it made. */
+function tag(t: Pt, state: RoomState, text: string) {
+  const label = text.length > 40 ? text.slice(0, 39) + "…" : text;
+  const w = 28 + label.length * 5.6;
+  const edge = state === "working" ? col.warm : state === "failed" ? col.bad : state === "done" ? col.line : col.dim;
+  const mark = state === "done"
+    ? `<path d="M6.5,7.6 l2,2 l4,-4.6" fill="none" stroke="${col.tan}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
+    : `<circle cx="10" cy="7.5" r="2.6" fill="${state === "working" ? "#9fd08a" : state === "failed" ? col.bad : col.dim}" class="${state === "working" ? "pulse" : ""}"/>`;
+  return `<g transform="translate(${f(t[0] - w / 2)},${f(t[1] - 118)})" opacity="${state === "waiting" ? 0.6 : 1}"><rect y="-3" width="${f(w)}" height="18" rx="2" fill="${col.bg}" stroke="${edge}" stroke-width="0.8"/>${mark}<text x="19" y="10.4" font-size="10" fill="${state === "failed" ? "#e59384" : col.cream}" font-weight="600">${esc(label)}</text></g>`;
 }
 
-export function floorSvg(rooms: Room[], title = "THE GAME STUDIO", layout: keyof typeof LAYOUTS = "studio"): string {
+function shell(o: Pt, ln: string) {
+  return poly([P(o, 0, W, 0), P(o, W, W, 0), P(o, W, W, -7), P(o, 0, W, -7)], `fill="${col.slabL}" stroke="${ln}" stroke-width="0.8"`) +
+    poly([P(o, W, W, 0), P(o, W, 0, 0), P(o, W, 0, -7), P(o, W, W, -7)], `fill="${col.slabR}" stroke="${ln}" stroke-width="0.8"`) +
+    poly([P(o, 0, 0, 0), P(o, W, 0, 0), P(o, W, W, 0), P(o, 0, W, 0)], `fill="${col.floor}" stroke="${ln}" stroke-width="1"`) +
+    poly([P(o, 0, 0, 0), P(o, 0, W, 0), P(o, 0, W, H), P(o, 0, 0, H)], `fill="${col.wall}" stroke="${ln}" stroke-width="0.9"`) +
+    poly([P(o, 0, 0, 0), P(o, W, 0, 0), P(o, W, 0, H), P(o, 0, 0, H)], `fill="#121419" stroke="${ln}" stroke-width="0.9"`);
+}
+
+function leadRoom(o: Pt, lead: Lead, rooms: Room[]) {
+  const working = lead.state === "working";
+  const ln = working ? col.warm : lead.state === "failed" ? col.bad : col.line;
+  const board = rooms.slice(0, 7).map((r, i) => {
+    const fill = r.state === "done" ? col.tan : r.state === "working" ? "#2e2a22" : r.state === "failed" ? "#4a2622" : "none";
+    const stroke = r.state === "working" ? col.warm : r.state === "failed" ? col.bad : col.lineHi;
+    return `<rect x="${12 + i * 19}" y="12" width="14" height="14" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="0.9"/><text x="${19 + i * 19}" y="22.5" text-anchor="middle" font-size="8" font-weight="800" fill="${r.state === "done" ? col.ink : r.state === "working" ? col.warm : col.lineHi}">${i + 1}</text>`;
+  }).join("");
+  const now = [lead.step, lead.minutes != null ? `${lead.minutes} MIN` : ""].filter(Boolean).join(" · ").toUpperCase();
+  const right = board + `<rect x="12" y="36" width="128" height="18" rx="2" fill="#0d0f13" stroke="${col.lineHi}" stroke-width="0.8"/>` +
+    `<circle cx="21" cy="45" r="2.8" fill="${working ? "#9fd08a" : lead.state === "failed" ? col.bad : col.dim}" class="${working ? "pulse" : ""}"/>` +
+    `<text x="29" y="48.5" font-size="8.5" fill="${col.cream}" font-weight="600" letter-spacing="0.6">${esc(now.length > 24 ? now.slice(0, 23) + "…" : now || "—")}</text>`;
+  const n = lead.talking.length;
+  const left = frame(22, 12, 112, 44, `<text x="78" y="30" text-anchor="middle" font-size="9" fill="${col.cream}" font-weight="700" letter-spacing="1">TALKING TO</text>` +
+    `<text x="78" y="46" text-anchor="middle" font-size="9" fill="${col.warm}" font-weight="700" letter-spacing="1">${n ? `${n} ROOM${n > 1 ? "S" : ""}` : "NO ONE"}</text>`);
+  let g = shell(o, ln) + LW(o, left) + RW(o, right) + box(o, 16, 98, 26, 14, "#3a3e46") + box(o, 16, 124, 26, 14, "#3a3e46");
+  g += LBL(o, W - 22, W - 10, `<text x="0" y="-25" font-size="7.5" letter-spacing="2.6" fill="${col.warm}" font-weight="600">RUNS THE BUILD</text>` +
+    `<text x="-1" y="0" font-size="22" font-weight="800" letter-spacing="0.6" fill="#f4f4f4">LEAD</text>`);
+  const at = P(o, 72, 66, 0);
+  g += robot(at, { sleep: lead.state === "waiting", hold: props.qa, headphones: true, bob: working })
+    .replace(`<rect x="-9" y="-22" width="18" height="7" rx="3" fill="${col.tanD}"/>`, `<rect x="-9" y="-22" width="18" height="7" rx="3" fill="#e2b84e"/>`);
+  return g + tag(at, lead.state, lead.line);
+}
+
+export function floorSvg(rooms: Room[], title = "THE GAME STUDIO", layout: keyof typeof LAYOUTS = "studio", lead?: Lead | null): string {
   const L = LAYOUTS[layout];
   const rs = rooms.slice(0, L.origins.length).map((r, i) => ({ ...r, o: L.origins[i] }));
   let out = `<style>
@@ -173,24 +218,28 @@ export function floorSvg(rooms: Room[], title = "THE GAME STUDIO", layout: keyof
   @keyframes scan{0%{opacity:1}50%{opacity:.35}}@keyframes press{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
   @media (prefers-reduced-motion:reduce){.bob,.work,.blink,.pulse,.scan,.press{animation:none}}
   </style>`;
-  let tris = "";
+  const mid = (o: Pt) => P(o, W / 2, W / 2, 0);
+  const center = L.center && lead ? L.center : null;
+  if (center) {  // spokes: the lead to every room, bright to the rooms working now
+    const a = mid(center);
+    for (const r of rs) {
+      const b = mid(r.o), on = r.state === "working";
+      out += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${on ? "#b9a786" : "#2c3038"}" stroke-width="${on ? 1.6 : 1.2}" stroke-dasharray="5 5"/>`;
+    }
+  }
+  let tris = "";  // the build's order, step to step
   for (let i = 0; i < rs.length - 1; i++) {
-    const a = P(rs[i].o, W / 2, W / 2, 0), b = P(rs[i + 1].o, W / 2, W / 2, 0);
+    const a = mid(rs[i].o), b = mid(rs[i + 1].o);
     const lit = rs[i].state === "done" && rs[i + 1].state !== "waiting";
     out += `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${lit ? "#4a4436" : "#2a2e36"}" stroke-width="2"/>`;
     const m: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
     tris += `<g transform="translate(${f(m[0])},${f(m[1])}) rotate(${f(ang)})"><polygon points="-5,-5 6,0 -5,5" fill="${lit ? col.warm : col.lineHi}"/></g>`;
   }
-  const order = [...rs].sort((a, b) => a.o[1] - b.o[1] || a.o[0] - b.o[0]);
-  for (const r of order) {
+  type Item = { o: Pt; draw: () => string };
+  const items: Item[] = rs.map((r) => ({ o: r.o, draw: () => {
     const o = r.o, d = DECOR[r.key] ?? { left: "", right: "" };
     const ln = r.state === "working" ? col.warm : r.state === "failed" ? col.bad : col.line;
-    let g = "";
-    g += poly([P(o, 0, W, 0), P(o, W, W, 0), P(o, W, W, -7), P(o, 0, W, -7)], `fill="${col.slabL}" stroke="${ln}" stroke-width="0.8"`);
-    g += poly([P(o, W, W, 0), P(o, W, 0, 0), P(o, W, 0, -7), P(o, W, W, -7)], `fill="${col.slabR}" stroke="${ln}" stroke-width="0.8"`);
-    g += poly([P(o, 0, 0, 0), P(o, W, 0, 0), P(o, W, W, 0), P(o, 0, W, 0)], `fill="${col.floor}" stroke="${ln}" stroke-width="1"`);
-    g += poly([P(o, 0, 0, 0), P(o, 0, W, 0), P(o, 0, W, H), P(o, 0, 0, H)], `fill="${col.wall}" stroke="${ln}" stroke-width="0.9"`);
-    g += poly([P(o, 0, 0, 0), P(o, W, 0, 0), P(o, W, 0, H), P(o, 0, 0, H)], `fill="#121419" stroke="${ln}" stroke-width="0.9"`);
+    let g = shell(o, ln);
     g += `<g opacity="${r.state === "waiting" ? 0.45 : 1}">` + LW(o, d.left) + RW(o, d.right) + FL(o, d.floor ?? "") +
       (d.boxes ? box(o, 20, 96, 26, 20) + box(o, 24, 124, 22, 16) + box(o, 22, 98, 22, 16, "#d3bf9f") : "") +
       (d.stacks ? box(o, 20, 100, 24, 12, col.cream) + box(o, 52, 120, 22, 18, col.cream) + box(o, 22, 130, 20, 6, col.paper) : "") +
@@ -198,17 +247,16 @@ export function floorSvg(rooms: Room[], title = "THE GAME STUDIO", layout: keyof
     const name = r.name.toUpperCase();
     g += LBL(o, W - 22, W - 10,
       `<text x="0" y="-25" font-size="7.5" letter-spacing="2.6" fill="#8b9099" font-weight="600">STEP ${r.step}</text>` +
-      `<text x="-1" y="0" font-size="${name.length > 6 ? 20 : 22}" font-weight="800" letter-spacing="0.6" fill="${r.state === "waiting" ? "#b9bdc4" : "#f4f4f4"}">${esc(name)}</text>` +
-      `<text x="0" y="10" font-size="8.5" fill="${r.state === "failed" ? "#e59384" : "#a3a8b1"}">${esc(r.line)}</text>`);
+      `<text x="-1" y="0" font-size="${name.length > 6 ? 20 : 22}" font-weight="800" letter-spacing="0.6" fill="${r.state === "waiting" ? "#b9bdc4" : "#f4f4f4"}">${esc(name)}</text>`);
     const at = P(o, 72, 66, 0);
     const actor = ACTORS[r.key];
     if (actor === undefined) g += robot(at, { sleep: r.state === "waiting", hold: props[r.key] ?? "", headphones: r.key === "ui", bob: r.state === "working" });
     else if (actor) g += machine(at, actor, r.state === "waiting", r.state === "working");
-    if (r.state === "working") g += tag(at, "WORKING", "#9fd08a", col.warm);
-    if (r.state === "failed") g += tag(at, "STOPPED", col.bad, col.bad);
-    out += g;
-  }
+    return g + tag(at, r.state, r.line);
+  } }));
+  if (center && lead) items.push({ o: center, draw: () => leadRoom(center, lead, rooms) });
+  for (const it of items.sort((a, b) => a.o[1] - b.o[1] || a.o[0] - b.o[0])) out += it.draw();
   out += tris;
-  out += `<text x="${L.w / 2}" y="${L.titleY}" text-anchor="middle" font-size="15" letter-spacing="6" fill="#d7d9dd" font-weight="500">${esc(title)}</text>`;
+  if (L.titleY != null) out += `<text x="${L.x + L.w / 2}" y="${L.titleY}" text-anchor="middle" font-size="15" letter-spacing="6" fill="#d7d9dd" font-weight="500">${esc(title)}</text>`;
   return out;
 }

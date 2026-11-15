@@ -1,12 +1,12 @@
 # The Studio: game builds and the factory floor
 
-"Build this" on an idea makes the game with the studio's agents (`D:\hub-studio`, skill `/make-game`) and ships it to
+"Build this" on an idea makes the game with the studio's agents (`D:\AdForge\studio`, skill `/make-game`) and ships it to
 the Game Hub. AdForge starts the build, and the Studio page shows it as a factory floor. Improving a game after it
 ships (feedback, fixes, rebuilds) happens in a Claude chat, not on the web.
 
 Owners:
 - **server** (`backend/app/services/studio/`, `backend/app/routers/studio.py`): starting a build, its state, the floor;
-- **studio** (`D:\hub-studio`): `/make-game` and its agents (unchanged by AdForge);
+- **studio** (`D:\AdForge\studio`): `/make-game` and its agents (unchanged by AdForge);
 - **dashboard**: the Studio page (`app/(app)/studio/`, `components/studio/floor.ts`) and "Build this" on the idea card.
 
 ## 1. Starting a build

@@ -25,7 +25,7 @@ export type Idea = {
   id: string; run_id?: string | null; rank?: number | null; status: string; title: string; passed?: boolean | null;
   score?: number | null; breakdown?: unknown; checks?: Record<string, Check> | null; note?: string | null;
   created_at?: string | null; decided_by?: string | null; decided_at?: string | null; data?: Record<string, any> | null;
-  pitch?: string; mechanic_id?: string; core_verb?: string; twist?: string; theme?: string; player_action?: string;
+  pitch?: string; fun?: string; replay?: string; idle?: string; mechanic_id?: string; core_verb?: string; twist?: string; theme?: string; player_action?: string;
   run_ends?: string; mode?: string; session_seconds?: number; look?: string; themes?: string[];
   ad_objects?: AdObject[]; new_objects?: NewObject[]; known_game_note?: string | null; why_now?: Evidence[]; similar_games?: Similar[]; build_effort?: string;
   self_scores?: { hook?: number; feel?: number; depth?: number; reasons?: string | Record<string, string> };
@@ -51,7 +51,7 @@ export const STEPS = [
 export const SOURCE_NAMES: Record<string, string> = {
   apple_chart: "App Store charts", apple_new: "App Store new games", apple_lookup: "App Store rating counts",
   apple_reviews: "App Store reviews", play_chart: "Google Play charts", play_details: "Google Play details", play_reviews: "Google Play reviews",
-  youtube: "YouTube", cited_reviews: "Reviews of cited games", web_gamedistribution: "GameDistribution (HTML5)", web_itch: "itch.io (HTML5)",
+  cited_reviews: "Reviews of cited games", web_gamedistribution: "GameDistribution (HTML5)", web_itch: "itch.io (HTML5)",
   news: "Industry news", reddit: "Reddit",
 };
 export const SIGNAL_NAMES: Record<string, string> = {
@@ -64,6 +64,7 @@ export const CHECKS: Record<string, { label: string; rule: string }> = {
   evidence: { label: "Evidence", rule: "At least 2 'why now' items from at least 2 different pages, each quoting this run's signals word for word (at least 3 words) and saying something about the idea's action, theme or objects." },
   objects: { label: "Ad objects", rule: "At least 4 objects from the catalogue or valid new ones; at least 1 you play with (not only banners and posters), at least 1 any brand can supply; never a background." },
   format: { label: "Format", rule: "Runs of 30 s to 2 min, one thumb (tap, swipe or drag), levels or endless." },
+  idle: { label: "Needs the player", rule: "If you do nothing, you lose or the score stays near zero: the game never scores or progresses by itself." },
   original: { label: "Original", rule: "No chart game's name in the title or pitch, and not too close to any chart game's or our own games' description." },
   distinct: { label: "Distinct", rule: "Not too close to another idea of this run (the higher-scored one is kept)." },
   family_cap: { label: "Family limit", rule: "At most 3 ideas of the same mechanic family per run (the best-scored are kept)." },
@@ -73,7 +74,7 @@ export const checkLabel = (k: string) => CHECKS[k]?.label ?? k.replace(/_/g, " "
 
 type PartInfo = { label: string; max: number; text: string };
 const PART_INFO: Record<string, PartInfo> = {
-  rising: { label: "Mechanic is rising", max: 25, text: "How strongly the mobile market shows this mechanic rising: its young, new, climbing and under-a-year-old games on the App Store and Google Play, how many charts and countries they are in, and YouTube buzz. Established games add little; a mechanic seen only in web games is capped low." },
+  rising: { label: "Mechanic is rising", max: 25, text: "How strongly the mobile market shows this mechanic rising: its young, new, climbing and under-a-year-old games on the App Store and Google Play, and how many charts and countries they are in. Established games add little; a mechanic seen only in web games is capped low." },
   hook: { label: "3-second hook", max: 15, text: "Whether a player gets it and wants it within 3 seconds, from head-to-head comparisons with the run's other ideas." },
   feel: { label: "Satisfying feel", max: 10, text: "How satisfying each action feels (pops, snaps, combos), from head-to-head comparisons." },
   session_depth: { label: "Session and depth", max: 15, text: "How much there is to master (head-to-head comparisons), plus how well the mode and session length fit our format." },

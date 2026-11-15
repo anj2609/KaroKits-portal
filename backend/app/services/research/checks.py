@@ -1,5 +1,5 @@
 """The checks every idea gets (docs/ideas-spec.md §7). A failing idea is kept with its reasons, never dropped.
-checks(...) returns {name: {"ok": bool, "reason": str}} for schema, evidence, objects, format, original, policy;
+checks(...) returns {name: {"ok": bool, "reason": str}} for schema, evidence, objects, format, idle, original, policy;
 distinct and family_cap are decided across a run's ideas after scoring (distinct(), family_cap()).
 known_game_note() is a note for the card (plays like a famous game), never a failure."""
 import re
@@ -10,6 +10,10 @@ from . import vocab
 from .signals import CHART_SOURCES
 from .text import chart_name, contains_phrase, cosine, grams, letters, norm, words
 
+# what makes the game worth playing, said before anything else: the satisfying moment, and why a player comes back
+FUN_FIELDS = {"fun": "the moment that feels good, in one sentence", "replay": "why a player starts a 10th run (what changes, what they chase)",
+              "idle": "what happens if the player does nothing for the whole round (they lose, or the score stays near zero)"}
+MIN_FUN_WORDS = 6
 STR_FIELDS = ("title", "pitch", "core_verb", "twist", "theme", "player_action", "run_ends", "mode", "look", "build_effort")
 MODES = ("levels", "endless")
 EFFORTS = ("low", "medium", "high")
@@ -39,6 +43,22 @@ DISTINCT_MAX = 0.7
 FAMILY_CAP = 3
 MIN_NAME_LETTERS = 4
 MIN_QUOTE_WORDS = 3
+# a word written in lower case in at least this many of a run's signals is an ordinary word ("arrows", "layers"), even
+# when a game is named after it; a made-up name ("Wordle", "Meowdoku") is almost never written in lower case
+PLAIN_MIN_SIGNALS = 3
+
+# "If you do nothing" (idle): a game that scores or progresses while the player does nothing plays itself. Conservative,
+# word level: the text fails when it names scoring or progress and no loss or negation at all (IDLE_SCORE/IDLE_FILL vs
+# IDLE_STOP), or when one clause says the score goes on by itself ("you still score", "points add up on their own").
+_W = lambda *ws: re.compile(r"\b(" + "|".join(ws) + r")\b")  # noqa: E731
+IDLE_SCORE = _W(r"scor(e|es|ed|ing)", r"points?", r"wins?", "won", "winning", r"earn(s|ed|ing)?", r"progress(es|ed|ing)?",
+                r"advanc(e|es|ed|ing)", r"complet(e|es|ed|ing)", r"clear(s|ed|ing)?", r"stars?", r"combos?", r"level(s)? up", r"gain(s|ed|ing)?")
+IDLE_FILL = _W(r"fill(s|ed|ing)?", r"collect(s|ed|ing)?", r"grow(s|ing)?", r"climb(s|ing)?", r"add(s|ed)? up")
+IDLE_STOP = _W("no", "not", "never", "nothing", "none", "nobody", "zero", "without", r"stay(s|ed)?", "stuck", r"stall(s|ed)?",
+               r"wait(s|ed|ing)?", "frozen", "cannot", r"\w+n't", r"los(e|es|t|ing)", r"fail(s|ed|ing)?", "over", r"end(s|ed|ing)?",
+               r"overflow(s|ed|ing)?", r"topple(s|d)?", r"collaps(e|es|ed)", r"crash(es|ed)?", r"run(s)? out", "out of", r"pil(e|es|ed) up",
+               r"drop(s|ped)? to", r"di(e|es|ed)", "only")
+IDLE_SELF = _W("by itself", "by themselves", "on its own", "on their own", r"automatic(ally)?", "auto", "still", "anyway", r"keep(s)?")
 
 
 @dataclass
@@ -50,6 +70,7 @@ class Context:
     chart_names: list[str] = field(default_factory=list)
     chart_texts: list[tuple[str, Counter]] = field(default_factory=list)  # (title, grams of its summary)
     game_texts: list[tuple[str, Counter]] = field(default_factory=list)
+    plain_words: set[str] = field(default_factory=set)  # ordinary words of this run (see PLAIN_MIN_SIGNALS)
 
     @classmethod
     def make(cls, signals: list[dict], kinds: dict[str, dict], our_games: list[dict], mechanics: dict[str, dict] | None = None) -> "Context":
@@ -60,7 +81,12 @@ class Context:
             n = chart_name(s.get("title", ""))
             if letters(n) >= MIN_NAME_LETTERS:
                 names.append(n)
+        seen: Counter = Counter()
+        for s in by_id.values():
+            seen.update(set(re.findall(r"(?<![\w'])[a-z][a-z]+(?![\w'])", f"{s.get('title', '')} {s.get('text', '')}")))
+        plain = {w for w, c in seen.items() if c >= PLAIN_MIN_SIGNALS}
         return cls(signals=by_id, kinds=kinds, our_games=our_games, mechanics=mechanics or {}, chart_names=list(dict.fromkeys(names)),
+                   plain_words=plain,
                    chart_texts=[(s.get("title", ""), grams(s.get("text", ""))) for s in charts],
                    game_texts=[(g.get("title", g.get("id", "")), grams(g.get("description", ""))) for g in our_games])
 
@@ -92,6 +118,12 @@ def check_schema(idea: dict, own: bool = False) -> dict:
             errs.append(f"{k} must be text")
     if not own and (not isinstance(idea.get("mechanic_id"), str) or not idea["mechanic_id"].strip()):
         errs.append("mechanic_id must be text")
+    for k, what in FUN_FIELDS.items():  # the game is designed around its fun first (researched ideas)
+        v = idea.get(k)
+        if v is None and own:
+            continue
+        if not isinstance(v, str) or len(re.findall(r"\w+", v)) < MIN_FUN_WORDS:
+            errs.append(f"{k} must say {what} in at least {MIN_FUN_WORDS} words")
     ss = idea.get("session_seconds")
     if isinstance(ss, bool) or not isinstance(ss, (int, float)):
         errs.append("session_seconds must be a number")
@@ -234,6 +266,20 @@ def check_objects(idea: dict, ctx: Context) -> dict:
     return _fail("; ".join(errs)) if errs else _ok(f"{n} objects ({pieces} you play with, {universal} universal{extra})")
 
 
+def check_idle(idea: dict, own: bool = False) -> dict:
+    """The "if you do nothing" line must not say the player still scores or progresses while idle."""
+    text = norm(_s(idea.get("idle")))
+    if not text.strip():
+        return _ok("own idea: not written") if own else _fail("say what happens if the player does nothing (idle)")
+    claims = [c for c in re.split(r"[,;:.!?]|\b(?:and|but|while|so|then|until)\b", text) if c and c.strip()]
+    for c in claims:
+        if IDLE_SELF.search(c) and IDLE_SCORE.search(c) and not IDLE_STOP.search(c):
+            return _fail(f"the game plays itself: doing nothing still scores or progresses ({c.strip()!r}); idle must lose or stay near zero")
+    if (IDLE_SCORE.search(text) or IDLE_FILL.search(text)) and not IDLE_STOP.search(text):
+        return _fail("the game plays itself: the idle line says it scores or progresses with nobody playing, and nothing is lost")
+    return _ok("doing nothing does not score")
+
+
 def check_format(idea: dict) -> dict:
     errs = []
     ss = idea.get("session_seconds")
@@ -290,22 +336,28 @@ def check_evidence(idea: dict, ctx: Context) -> dict:
     return _ok(f"{len(items)} signals from {len(urls)} pages")
 
 
-def _uses_name(title: str, pitch: str, name: str) -> bool:
-    """Whether an idea uses a chart game's name as a NAME, not just an ordinary word in it: the whole name, all its
-    words in order (so "漢字でGO" never matches "let go", "LINE ディズニー ツムツム" never matches "line"). A one-word name
-    ("Coffee") only counts in the idea's title: a pitch may say "coffee" without copying anyone."""
+def _uses_name(title: str, pitch: str, name: str, plain: set[str] | frozenset = frozenset()) -> bool:
+    """Whether an idea uses a chart game's name as a NAME, not just ordinary words in it: the whole name, all its
+    words in order (so "漢字でGO" never matches "let go", "LINE ディズニー ツムツム" never matches "line").
+    - A one-word name counts only in the idea's title, and never when it is an ordinary word ("Arrows", "Layers":
+      plain words of the run, see PLAIN_MIN_SIGNALS); a made-up one ("Wordle") still counts.
+    - A name made only of ordinary words ("Rotate Rings") describes an action: it counts only as the idea's title.
+    - Any other name counts in the title or the pitch."""
     tok = lambda t: re.findall(r"\w+", norm(t))  # noqa: E731  (unicode words: keeps non-Latin parts of a name)
     words_ = tok(name)
     if not words_:
         return False
+    all_plain = all(w in plain for w in words_)
     if len(words_) == 1:
-        return f" {words_[0]} " in f" {' '.join(tok(title))} "
+        return not all_plain and f" {words_[0]} " in f" {' '.join(tok(title))} "
+    if all_plain:
+        return tok(title) == words_
     return f" {' '.join(words_)} " in f" {' '.join(tok(f'{title} {pitch}'))} "
 
 
 def check_original(idea: dict, ctx: Context) -> dict:
     for n in ctx.chart_names:
-        if _uses_name(_s(idea.get("title")), _s(idea.get("pitch")), n):
+        if _uses_name(_s(idea.get("title")), _s(idea.get("pitch")), n, ctx.plain_words):
             return _fail(f"title or pitch uses a chart game's name: {n}")
     g = grams(idea_text(idea))
     worst, what = 0.0, ""
@@ -345,7 +397,7 @@ def check_policy(idea: dict) -> dict:
 
 def checks(idea: dict, ctx: Context, *, own: bool = False) -> dict:
     if not isinstance(idea, dict):
-        return {n: _fail("not an idea object") for n in ("schema", "evidence", "objects", "format", "original", "distinct", "family_cap", "policy")}
+        return {n: _fail("not an idea object") for n in ("schema", "evidence", "objects", "format", "idle", "original", "distinct", "family_cap", "policy")}
     out = {"schema": check_schema(idea, own=own)}
     if own and not _list(idea.get("why_now")):
         out["evidence"] = _ok("own idea: evidence not required")
@@ -356,6 +408,7 @@ def checks(idea: dict, ctx: Context, *, own: bool = False) -> dict:
         out["evidence"] = check_evidence(idea, ctx)
     out["objects"] = check_objects(idea, ctx)
     out["format"] = check_format(idea)
+    out["idle"] = check_idle(idea, own=own)
     out["original"] = check_original(idea, ctx)
     out["distinct"] = _ok("not compared yet")
     out["family_cap"] = _ok("not compared yet")

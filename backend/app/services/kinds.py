@@ -1,8 +1,8 @@
 """The asset type catalogue at work: which types a brand can supply, what a game slot is, the brand's checklist of
 pictures to make, and the checks every uploaded picture gets.
 
-A brand's checklist has one row per asset type that (a) the brand can supply (a universal type, or one its industry
-lists, not excluded) and (b) some active slot of the chosen games is. Each row has one upload box per variant the
+A brand's checklist has one row per asset type that (a) the brand can supply (a universal type, one its industry
+lists or one it also covers, not excluded) and (b) some active slot of the chosen games is. Each row has one upload box per variant the
 games use (4 lantern colours), the exact size, shape and background, the games and slots that use it, and the
 game's own picture of it as the example. Parts (lantern halves, cracked bricks) are not rows: they reuse the whole
 piece's picture, cut by the game SDK to the part's outline.
@@ -64,14 +64,61 @@ def industry_out(i) -> dict:
             "themes": list(i.themes or []), "sensitive": bool(i.sensitive)}
 
 
+def sensitive_only_kinds(db: Session) -> set[str]:
+    """Product asset types that only sensitive industries (alcohol, gambling) list: no other brand may take them on."""
+    inds = industries(db)
+    safe = {k for i in inds if not i.sensitive for k in (i.asset_kinds or [])}
+    return {k for i in inds if i.sensitive for k in (i.asset_kinds or [])} - safe
+
+
 def brand_kinds(db: Session, brand: Brand) -> set[str]:
-    """Every asset type this brand can supply: universal ones and its industry's, minus what it excludes."""
+    """Every asset type this brand can supply: universal ones, its industry's and the ones it also covers, minus what it
+    excludes. A brand of a sensitive industry supplies nothing, whatever it also covers."""
     ind = industry(db, brand.industry)
     if ind.sensitive:
         return set()
     cat = kinds(db)
     allowed = {k for k, v in cat.items() if v.universal} | {k for k in (ind.asset_kinds or []) if k in cat}
-    return allowed - set(brand.excluded_kinds or [])
+    also = {k for k in (getattr(brand, "also_covers", None) or []) if k in cat}
+    if also:
+        also -= sensitive_only_kinds(db)
+    return (allowed | also) - set(brand.excluded_kinds or [])
+
+
+def clean_also_covers(db: Session, keys: list[str], industry_key: str, excluded: list[str]) -> list[str]:
+    """Validate a brand's also_covers: known active asset types, not already universal or its industry's, not excluded,
+    not a type only sensitive industries supply, and never for a brand of a sensitive industry."""
+    keys = [k.strip() for k in dict.fromkeys(keys or []) if k and k.strip()]
+    if not keys:
+        return []
+    ind = industry(db, industry_key)
+    if ind.sensitive:
+        raise ApiError(422, "sensitive_industry", f"A {ind.name} brand is placed nowhere until its industry is edited, so it can't "
+                                                  "cover other asset types")
+    cat, risky = kinds(db), sensitive_only_kinds(db)
+    for k in keys:
+        if k not in cat:
+            raise ApiError(422, "bad_asset_kind", f"Unknown asset type: {k}. See the catalogue.")
+        name = cat[k].name
+        if cat[k].universal:
+            raise ApiError(422, "already_covered", f"{name} is universal: every brand supplies it already")
+        if k in (ind.asset_kinds or []):
+            raise ApiError(422, "already_covered", f"{name} is already one of the {ind.name} industry's asset types")
+        if k in (excluded or []):
+            raise ApiError(422, "kind_excluded", f"{name} is excluded for this brand: remove it from the exclusions first")
+        if k in risky:
+            raise ApiError(422, "sensitive_kind", f"{name} is only supplied by sensitive industries, so no other brand can cover it")
+    return keys
+
+
+def prune_also_covers(db: Session, keys: list[str], industry_key: str, excluded: list[str]) -> list[str]:
+    """After an industry or exclusion change: drop the also_covers entries that are now the industry's own or excluded
+    (or every one, for a sensitive industry)."""
+    ind = industry(db, industry_key)
+    if ind.sensitive:
+        return []
+    cat = kinds(db)
+    return [k for k in keys or [] if k not in (ind.asset_kinds or []) and k not in (excluded or []) and not (k in cat and cat[k].universal)]
 
 
 # ---------- what a slot is ----------
@@ -155,6 +202,7 @@ def slot_variants(slots: list[Placement], k) -> list[str]:
 def checklist(db: Session, brand: Brand, base: str, app_ids: list[str] | None = None) -> dict:
     cat = kinds(db)
     allowed = brand_kinds(db, brand)
+    also = set(brand.also_covers or []) - set((industry(db, brand.industry).asset_kinds or []))
     apps = {a.id: a for a in db.scalars(select(Application).where(Application.integration_enabled.is_(True)).order_by(Application.name))
             if (app_ids is None or a.id in app_ids or a.app_key in app_ids) and a.id not in (brand.excluded_app_ids or [])}
     slots = [p for p in db.scalars(select(Placement).where(Placement.is_active.is_(True), Placement.asset_kind.is_not(None))
@@ -199,6 +247,7 @@ def checklist(db: Session, brand: Brand, base: str, app_ids: list[str] | None = 
                               "approval_status": pic.approval_status}})
         done = sum(1 for b in boxes if b["status"] == "approved")
         rows.append({"kind": kind_out(k), "games": list(games.values()), "slots": len(ps), "variants": boxes, "done": done,
+                     "also_covered": key in also,
                      "status": "done" if done == len(boxes) else "problem" if any(b["status"] == "problem" for b in boxes)
                      else "partial" if done else "missing",
                      "new_for": [g["name"] for g in games.values() if g["new"] and done < len(boxes)],
@@ -206,7 +255,8 @@ def checklist(db: Session, brand: Brand, base: str, app_ids: list[str] | None = 
     total = sum(len(r["variants"]) for r in rows)
     done = sum(r["done"] for r in rows)
     ind = industry(db, brand.industry)
-    return {"brand": {"id": brand.id, "name": brand.name, "industry": brand.industry, "colours": brand.colours or []},
+    return {"brand": {"id": brand.id, "name": brand.name, "industry": brand.industry, "colours": brand.colours or [],
+                      "also_covers": list(brand.also_covers or [])},
             "industry": industry_out(ind), "progress": {"done": done, "total": total},
             "games": [{"application_id": a.id, "app_key": a.app_key, "name": a.name} for a in apps.values()],
             "rows": rows, "not_for_this_brand": unusable}

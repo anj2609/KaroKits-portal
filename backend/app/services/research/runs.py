@@ -79,12 +79,11 @@ def _failed(key: str, e: Exception) -> dict:
 
 
 def collect(focus: str | None, prev_rows: list[dict] | None, prev_ratings: dict, today, fetcher=None, play_runner=None,
-            youtube_key: str | None = None, now=None) -> dict:
+            now=None) -> dict:
     """Fetch every source. Independent hosts run side by side; each keeps its own polite pace (Google Play's script
     waits >= 1 s between its calls)."""
     f = fetcher or collectors.fetcher()
     run_play = play_runner or collectors.NodeRunner()
-    key = get_settings().youtube_api_key if youtube_key is None else youtube_key
 
     def safe(skey, fn, *args, empty=list):
         try:
@@ -110,22 +109,20 @@ def collect(focus: str | None, prev_rows: list[dict] | None, prev_ratings: dict,
         sig.apply_play_details(apps, details, today)
         apps, n_gambling = sig.without_gambling(apps)
         play_rev = ex.submit(safe, "play_reviews", collectors.play_reviews, run_play, sig.review_targets(apps, prev_rows is None, store="play"))
-        yt = ex.submit(safe, "youtube", collectors.youtube, f, key, sig.youtube_terms(apps), now or clock.now())
         look_st, ratings = safe("apple_lookup", collectors.apple_lookup, f, sig.lookup_ids(apps, new_entries), empty=dict)
         rev_st, reviews = safe("apple_reviews", collectors.apple_reviews, f, sig.review_targets(apps, prev_rows is None))
         (gd_st, gd), (itch_st, itch), (news_st, news) = web.result()
         red_st, posts = red.result()
         prev_st, play_reviews = play_rev.result()
-        yt_st, videos = yt.result()
     stats: dict = {"dropped_gambling": n_gambling}
     signals = sig.build(today=today, apps=apps, new_entries=new_entries, ratings=ratings, prev_ratings=prev_ratings,
-                        reviews=reviews + play_reviews, gd=gd, itch=itch, news=news, reddit=posts, focus=focus, youtube=videos, stats=stats)
+                        reviews=reviews + play_reviews, gd=gd, itch=itch, news=news, reddit=posts, focus=focus, stats=stats)
     for e in play_rows:  # the release dates the details gave, so they are stored with the ranks
         a = apps.get(f"play:{e['app_id']}")
         if a and a.get("release"):
             e["release"] = a["release"]
     play_ratings = {a["app_id"]: a["ratings"] for a in apps.values() if a["store"] == "play" and isinstance(a.get("ratings"), int)}
-    return {"sources": [charts_st, new_st, look_st, rev_st, play_st, det_st, prev_st, yt_st, gd_st, itch_st, news_st, red_st],
+    return {"sources": [charts_st, new_st, look_st, rev_st, play_st, det_st, prev_st, gd_st, itch_st, news_st, red_st],
             "signals": signals, "entries": entries + play_rows, "new_entries": new_entries, "ratings": {**ratings, **play_ratings},
             "apps": apps, "stats": stats}
 
@@ -137,7 +134,7 @@ def _write(path: Path, data) -> None:
 
 
 def start(db: Session, *, run_id: str | None = None, focus: str | None = None, started_by: str = "terminal", fetcher=None,
-          play_runner=None, youtube_key: str | None = None) -> dict:
+          play_runner=None) -> dict:
     if run_id:
         run = get(db, run_id)
         if focus and not run.focus:
@@ -150,7 +147,7 @@ def start(db: Session, *, run_id: str | None = None, focus: str | None = None, s
     run.error = None
     db.commit()
     try:
-        return _collect_into(db, run, folder, fetcher, play_runner, youtube_key)
+        return _collect_into(db, run, folder, fetcher, play_runner)
     except Exception as e:
         db.rollback()
         set_status(db, run, "failed", f"start: {type(e).__name__}: {str(e)[:300]}")
@@ -158,7 +155,7 @@ def start(db: Session, *, run_id: str | None = None, focus: str | None = None, s
         raise
 
 
-def _collect_into(db: Session, run: ResearchRun, folder: Path, fetcher, play_runner, youtube_key) -> dict:
+def _collect_into(db: Session, run: ResearchRun, folder: Path, fetcher, play_runner) -> dict:
     prev = previous_run(db, run)
     prev_rows, prev_ratings = None, {}
     if prev is not None:
@@ -168,7 +165,7 @@ def _collect_into(db: Session, run: ResearchRun, folder: Path, fetcher, play_run
         prev_ratings = dict(db.execute(select(ResearchChartRank.app_id, ResearchChartRank.rating_count)
                                        .where(ResearchChartRank.run_id == prev.id, ResearchChartRank.rating_count.is_not(None))).all())
     now = clock.now()
-    got = collect(run.focus, prev_rows, prev_ratings, now.date(), fetcher, play_runner, youtube_key, now)
+    got = collect(run.focus, prev_rows, prev_ratings, now.date(), fetcher, play_runner, now)
 
     db.execute(delete(ResearchChartRank).where(ResearchChartRank.run_id == run.id))
     ratings = got["ratings"]
@@ -262,7 +259,8 @@ def pairs(db: Session, run_id: str) -> dict:
     data = {"run_id": run.id, "made_at": clock.now().isoformat(), "ideas": len(ideas), "passing": passing,
             "criteria": {"hook": "which one a player gets and wants within 3 seconds",
                          "feel": "which one feels more satisfying moment to moment (pops, snaps, combos)",
-                         "depth": "which one stays fresh longer over a week of short runs"},
+                         "depth": "which one stays fresh longer over a week of short runs; an idea whose 'if you do nothing' (idle) "
+                                  "lets it score or progress by itself loses (a game that simply waits, like a word puzzle, is fine)"},
             "pairs": [{"id": f"p{n}", "a": a, "b": b, "a_title": title(a), "b_title": title(b)} for n, (a, b) in enumerate(prs, 1)]}
     _write(folder / "pairs.json", data)
     old = folder / "judgements.json"

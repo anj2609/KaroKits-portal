@@ -77,7 +77,8 @@ def launch(run_id: str, focus: str, log: Path) -> int:
     with open(log, "wb") as out:
         out.write(f"$ claude -p \"{cmd[2]}\" (in {cwd})\n\n".encode())
         out.flush()
-        proc = subprocess.Popen(cmd, cwd=cwd, env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}, stdout=out,
+        proc = subprocess.Popen(cmd, cwd=cwd, env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1",
+                                                     "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"}, stdout=out,
                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=flags,
                                 start_new_session=os.name != "nt")
     with _lock:
@@ -188,7 +189,7 @@ def read_feed(log: Path | str | None, limit: int = 60) -> dict:
             continue
         typ = ev.get("type")
         who = agent_of.get(ev.get("parent_tool_use_id") or "", LEAD)
-        msg = ev.get("message") or {}
+        msg = ev.get("message") if isinstance(ev.get("message"), dict) else {}
         content = msg.get("content") if isinstance(msg.get("content"), list) else []
         if typ == "system" and ev.get("subtype") == "init":
             lines.append(f"{LEAD}: started ({ev.get('model', 'claude')})")

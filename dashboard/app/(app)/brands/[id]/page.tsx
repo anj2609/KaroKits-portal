@@ -1,5 +1,5 @@
 "use client";
-import { AlertTriangle, BarChart3, ImageUp, Undo2, Upload } from "lucide-react";
+import { AlertTriangle, BarChart3, ImageUp, Undo2, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -92,6 +92,7 @@ function Row({ brand, row, onDone }: { brand: any; row: any; onDone: () => void 
           <div className="flex flex-wrap items-center gap-2">
             <div className="text-base font-semibold">{k.name}</div><Badge status={st.tone} label={`${st.label} · ${row.done} of ${row.variants.length}`} />
             <Chip>{ROLE_NAMES[k.role] ?? k.role}</Chip>
+            {row.also_covered && <Chip>Also covers</Chip>}
             {row.new_for.length > 0 && <Badge status="pending" label={`New: needed by ${row.new_for.join(", ")}`} />}
           </div>
           <div className="text-sm font-medium">{kindRule(k)}{k.max_variants > 1 && row.variants.length > 1 ? ` · ${row.variants.length} versions` : ""}</div>
@@ -104,6 +105,54 @@ function Row({ brand, row, onDone }: { brand: any; row: any; onDone: () => void 
           {row.variants.map((b: any) => <UploadBox key={b.variant} brand={brand} row={row} box={b} onDone={onDone} />)}</div>
       </div>
     </Card>
+  );
+}
+
+/** Asset types outside the brand's industry that it also supplies (FizzCo, a drinks brand, also makes popcorn). Each one
+ * becomes a checklist row like any other. Universal types, the industry's own, excluded ones and types only sensitive
+ * industries supply can't be picked (the server checks the same). */
+function AlsoCovers({ brand, kinds, industries, editable, onDone }: { brand: any; kinds: Kind[]; industries: Industry[]; editable: boolean; onDone: () => void }) {
+  const toast = useToast();
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const value: string[] = brand.also_covers ?? [];
+  const ind = industries.find((i) => i.industry === brand.industry);
+  const name = (k: string) => kinds.find((x) => x.key === k)?.name ?? k;
+  const safe = new Set(industries.filter((i) => !i.sensitive).flatMap((i) => i.asset_kinds));
+  const risky = new Set(industries.filter((i) => i.sensitive).flatMap((i) => i.asset_kinds).filter((k) => !safe.has(k)));
+  const options = kinds.filter((k) => k.is_active !== false && !k.universal && !ind?.asset_kinds.includes(k.key) && !value.includes(k.key)
+    && !(brand.excluded_kinds ?? []).includes(k.key) && !risky.has(k.key));
+  const term = q.trim().toLowerCase();
+  const matches = term ? options.filter((k) => k.name.toLowerCase().includes(term) || k.key.includes(term)).slice(0, 8) : [];
+  async function save(next: string[]) {
+    setBusy(true);
+    try { await api.patch(`/brands/${brand.id}`, { also_covers: next }); setQ(""); toast("Saved"); onDone(); }
+    catch (e) { toast((e as Error).message, "err"); }
+    finally { setBusy(false); }
+  }
+  if (ind?.sensitive) return null;
+  if (!editable && !value.length) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted">Also covers:</span>
+      {!value.length && <span className="text-muted">nothing outside its industry</span>}
+      {value.map((k) => (
+        <span key={k} className="inline-flex items-center gap-1 rounded-md bg-subtle px-2 py-0.5 text-xs text-muted">{name(k)}
+          {editable && <button aria-label={`Remove ${name(k)}`} disabled={busy} className="hover:text-bad" onClick={() => save(value.filter((x) => x !== k))}><X size={12} /></button>}
+        </span>))}
+      {editable && (
+        <div className="relative">
+          <Input value={q} disabled={busy} onChange={(e) => setQ(e.target.value)} placeholder="Add an asset type…" className="h-8 w-52 py-1 text-sm"
+            onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) save([...value, matches[0].key]); }} />
+          {matches.length > 0 && (
+            <div className="absolute left-0 top-full z-10 mt-1 w-64 overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+              {matches.map((k) => (
+                <button key={k.key} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-subtle" onClick={() => save([...value, k.key])}>
+                  {k.name} <span className="text-xs text-muted">{k.size}</span></button>))}
+            </div>)}
+          {term && !matches.length && <div className="absolute left-0 top-full z-10 mt-1 w-64 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-muted shadow-card">No asset type to add matches "{q.trim()}"</div>}
+        </div>)}
+    </div>
   );
 }
 
@@ -279,6 +328,8 @@ export default function BrandPage() {
         actions={<><Link href={`/brands/${b.id}/report`} className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium hover:bg-subtle"><BarChart3 size={15} />Brand report</Link>
           {can("editor") && <Button onClick={() => setSettings(true)}>Settings</Button>}
           {can("editor") && <Button variant="primary" disabled={!ready.length} onClick={() => setRunning(true)}>Run across games</Button>}</>} />
+
+      <AlsoCovers brand={b} kinds={cat.data ?? []} industries={inds.data ?? []} editable={can("editor")} onDone={reload} />
 
       <Card className="mb-4 space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

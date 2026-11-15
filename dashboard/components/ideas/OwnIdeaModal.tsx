@@ -9,7 +9,7 @@ import { Button, ErrorNote, Field, Input, Modal, Select, Spinner, Textarea, cx }
 import { Checks, ScoreBar } from "@/components/ideas/IdeaCard";
 import { fields, rows, type Idea } from "@/lib/ideas";
 
-const EMPTY = { title: "", pitch: "", core_verb: "", twist: "", theme: "", player_action: "", run_ends: "", session_seconds: 60, mode: "levels", look: "", themes: "", build_effort: "medium" };
+const EMPTY = { title: "", pitch: "", fun: "", replay: "", idle: "", core_verb: "", twist: "", theme: "", player_action: "", run_ends: "", session_seconds: 60, mode: "levels", look: "", themes: "", build_effort: "medium" };
 
 export function OwnIdeaModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const cat = useLoad(() => api.get<any>("/asset-kinds"));
@@ -28,6 +28,7 @@ export function OwnIdeaModal({ onClose, onSaved }: { onClose: () => void; onSave
     try {
       const body = {
         ...f, themes: f.themes.split(",").map((s) => s.trim()).filter(Boolean),
+        fun: f.fun.trim() || undefined, replay: f.replay.trim() || undefined, idle: f.idle.trim() || undefined,
         ad_objects: Object.entries(objs).map(([asset_kind, role_in_play]) => ({ asset_kind, role_in_play: role_in_play.trim() || undefined })),
       };
       const r = await api.post<Idea>("/ideas", body);
@@ -59,6 +60,9 @@ export function OwnIdeaModal({ onClose, onSaved }: { onClose: () => void; onSave
         <Field label="Title"><Input value={f.title} onChange={set("title")} placeholder="Fizz Stack" /></Field>
         <Field label="Core verb" hint="the mechanic, one verb"><Input value={f.core_verb} onChange={set("core_verb")} placeholder="stack" /></Field>
         <div className="sm:col-span-2"><Field label="Pitch" hint="one sentence"><Textarea rows={2} value={f.pitch} onChange={set("pitch")} /></Field></div>
+        <Field label="The fun" hint="optional: the moment that feels good"><Input value={f.fun} onChange={set("fun")} placeholder="the stack wobbles and you catch it just in time" /></Field>
+        <Field label="Why play again" hint="optional: why a 10th run"><Input value={f.replay} onChange={set("replay")} placeholder="every level adds a new can shape to balance" /></Field>
+        <div className="sm:col-span-2"><Field label="If you do nothing" hint="optional: what happens if the player stops touching the screen (they should lose, or score nothing)"><Input value={f.idle} onChange={set("idle")} placeholder="the cans pile up and the stack topples within ten seconds" /></Field></div>
         <Field label="Twist" hint="the one fresh thing"><Input value={f.twist} onChange={set("twist")} /></Field>
         <Field label="Theme"><Input value={f.theme} onChange={set("theme")} placeholder="summer beach" /></Field>
         <Field label="Player action" hint="one thumb: tap, swipe or drag"><Input value={f.player_action} onChange={set("player_action")} placeholder="one thumb: tap to drop" /></Field>

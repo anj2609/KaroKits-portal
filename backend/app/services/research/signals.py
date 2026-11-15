@@ -20,7 +20,6 @@ NEWS_DAYS = 30
 MAX_SIGNALS = 1500
 MAX_CHART_SIGNALS = 900
 MAX_NEW = 150
-MAX_YOUTUBE = 150
 SOURCE_ORDER = ("chart_young", "chart_new", "chart_climber", "apple_chart", "play_chart")
 CASUAL_GENRES = ("7003", "7012", "7019", "casual", "puzzle", "word")
 STORE_CHART = {"apple": "apple_chart", "play": "play_chart"}
@@ -28,14 +27,7 @@ STORE_REVIEWS = {"apple": "apple_reviews", "play": "play_reviews"}
 CHART_SOURCES = ("chart_young", "chart_new", "chart_climber", "apple_chart", "play_chart", "apple_new", "play_new")
 REVIEW_SOURCES = ("apple_reviews", "play_reviews")
 WEB_SOURCES = ("web_gamedistribution", "web_itch")
-YT_BASE_TERMS = ("new mobile game", "mobile game gameplay", "new puzzle game mobile", "new casual mobile game",
-                 "satisfying mobile game", "hyper casual mobile game")
-YT_ACTION_TERMS = {"sort": "sort puzzle", "merge": "merge game", "jam": "traffic jam puzzle", "arrow": "arrow puzzle",
-                   "pour": "sand pour puzzle", "shoot": "bubble shooter", "word": "word puzzle", "stack": "stack tower game",
-                   "run": "runner game", "idle": "idle game", "match": "match 3 game", "slice": "slice game", "draw": "draw line puzzle",
-                   "pop": "pop game", "jump": "jump game", "screw": "screw puzzle", "hole": "hole game", "untangle": "untangle rope puzzle",
-                   "drive": "car driving game", "serve": "cooking game", "breaker": "brick breaker game"}
-YT_TERMS = 20
+
 
 
 def sid(*parts: object) -> str:
@@ -214,24 +206,9 @@ def _chart_names(apps: dict[str, dict]) -> set[str]:
     return out
 
 
-def youtube_terms(apps: dict[str, dict], n: int = YT_TERMS) -> list[str]:
-    """The base searches plus the mechanics the casual charts show most (rising games counted double)."""
-    c: Counter = Counter()
-    for a in apps.values():
-        for act in vocab.actions_in(f"{a['name']} {a.get('summary', '')}"):
-            c[act] += 2 if a.get("rising") else 1
-    terms = list(YT_BASE_TERMS)
-    for act, _ in c.most_common():
-        if len(terms) >= n:
-            break
-        if act in YT_ACTION_TERMS:
-            terms.append(f"{YT_ACTION_TERMS[act]} mobile")
-    return terms[:n]
-
-
 def build(*, today: date, apps: dict[str, dict], new_entries: list[dict], ratings: dict, prev_ratings: dict, reviews: list[dict],
           gd: list[dict], itch: list[dict], news: list[dict], reddit: list[dict], focus: str | None = None,
-          youtube: list[dict] | None = None, stats: dict | None = None) -> list[dict]:
+          stats: dict | None = None) -> list[dict]:
     """Every signal of the run. stats (if given) is filled with what the cleaning rules dropped."""
     st = stats if stats is not None else {}
     for k in ("gambling", "old_new", "news_old", "news_off_topic", "reddit_old", "reddit_off_topic"):
@@ -295,16 +272,6 @@ def build(*, today: date, apps: dict[str, dict], new_entries: list[dict], rating
                     "text": clean(f"{r['title']}: {r['text']}" if r["title"] else r["text"], 400),
                     "meta": {"store": store, "stars": r["stars"], "app_id": r["app_id"], "country": r["country"],
                              "app_signal_id": app_sid(store, r["app_id"])}})
-    for v in sorted(youtube or [], key=lambda v: -(v.get("views") or 0))[:MAX_YOUTUBE]:
-        if vocab.is_gambling(v["title"], v.get("description", "")):
-            st["dropped_gambling"] += 1
-            continue
-        views = v.get("views")
-        text = " · ".join(p for p in (v.get("channel") and f"by {v['channel']}", views is not None and f"{views:,} views",
-                                      v.get("published") and f"published {v['published']}", v.get("description")) if p)
-        out.append({"id": sid("yt", v["video_id"]), "source": "youtube", "url": f"https://www.youtube.com/watch?v={v['video_id']}",
-                    "title": v["title"], "text": clean(text, 500),
-                    "meta": {"views": views, "published": v.get("published"), "channel": v.get("channel"), "term": v.get("term")}})
     for key, rows, mk in (("web_gamedistribution", gd, lambda g: {"mobile": g.get("mobile")}),
                           ("web_itch", itch, lambda g: {"date": _dt(g.get("date")).isoformat() if _dt(g.get("date")) else None})):
         for g in rows:

@@ -434,6 +434,7 @@ class BrandIn(BaseModel):
     excluded_app_ids: list[str] = []
     excluded_labels: list[str] = []
     excluded_kinds: list[str] = []
+    also_covers: list[str] = []
     colours: list[Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]] = []
     notes: str | None = None
 
@@ -444,6 +445,7 @@ class BrandUpdate(BaseModel):
     excluded_app_ids: list[str] | None = None
     excluded_labels: list[str] | None = None
     excluded_kinds: list[str] | None = None
+    also_covers: list[str] | None = None
     colours: list[Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]] | None = None
     notes: str | None = None
 
@@ -455,6 +457,7 @@ class BrandOut(ORM):
     excluded_app_ids: list[str] = []
     excluded_labels: list[str] = []
     excluded_kinds: list[str] = []
+    also_covers: list[str] = []
     colours: list[str] = []
     logo_creative_id: str | None = None
     logo_url: str | None = None

@@ -42,6 +42,9 @@ MECHANICS = {"m1": {"id": "m1", "verb": "sort", "seen_in": ["s1", "s3"]}, "m2": 
 
 def idea(**kw) -> dict:
     base = {"title": "Fizz Party", "pitch": "Send rising party balloons to the shelf of their colour before the ceiling fills.",
+            "fun": "a whole shelf fills with one colour and pops in a burst",
+            "replay": "each level adds a new drift pattern and a faster ceiling to beat",
+            "idle": "the balloons pile up under the ceiling and the level is lost in about ten seconds",
             "mechanic_id": "m1", "core_verb": "sort", "twist": "balloons drift and swap places when you miss",
             "theme": "summer party", "player_action": "one thumb: tap a balloon to send it to its shelf", "run_ends": "when the ceiling fills",
             "mode": "levels", "session_seconds": 60, "look": "bright flat pastel", "themes": ["party", "summer"],
@@ -68,7 +71,7 @@ def sctx(mechanics=MECHANICS, signals=SIGNALS, judged=None):
                                 judged=judged or scoring.Judged(note="self-score used: no pairwise judgements"))
 
 
-ALL_CHECKS = {"schema", "evidence", "objects", "format", "original", "distinct", "family_cap", "policy"}
+ALL_CHECKS = {"schema", "evidence", "objects", "format", "idle", "original", "distinct", "family_cap", "policy"}
 
 
 # ---------- checks ----------
@@ -260,10 +263,6 @@ def test_fix20_rising_counts_young_new_climbing_across_both_stores():
     web = [_chart(f"w{i}", "web_itch") for i in range(20)]
     web_only = scoring.rising(idea(), sctx({"m1": {"id": "m1", "verb": "sort", "seen_in": [s["id"] for s in web]}}, web))
     assert web_only["points"] <= scoring.WEB_ONLY_CAP and web_only["note"].startswith("unproven")
-    yt = [{"id": "y1", "source": "youtube", "url": "u", "title": "New sort puzzle gameplay", "text": "by X · 2,000,000 views",
-           "meta": {"views": 2_000_000}}]
-    buzz = scoring.rising(idea(), sctx(m_young, young + yt))
-    assert buzz["points"] > hot["points"] and "YouTube: 1 videos" in buzz["note"]
 
 
 def test_fix19_fresh_from_how_crowded_the_family_is():
@@ -391,11 +390,10 @@ def test_fix6_gambling_games_are_filtered_out_everywhere():
     apps = sig.derive([_entry("c", 1, name="Cash Frenzy Casino"), _entry("ok", 2, name="Sort Slot", summary="sort goods into each slot")], None, today)
     reviews = [{"store": "apple", "review_id": "r1", "app_id": "c", "app_name": "Cash Frenzy Casino", "country": "us", "stars": 1,
                 "title": "", "text": "scam", "url": "u"}]
-    yt = [{"video_id": "v1", "title": "Best casino slots wins", "description": "", "views": 9}]
     stats = {}
     out = sig.build(today=today, apps=apps, new_entries=[], ratings={}, prev_ratings={}, reviews=reviews, gd=[], itch=[], news=[], reddit=[],
-                    youtube=yt, stats=stats)
-    assert [s["title"] for s in out] == ["Sort Slot"] and stats["dropped_gambling"] == 2
+                    stats=stats)
+    assert [s["title"] for s in out] == ["Sort Slot"] and stats["dropped_gambling"] == 1
 
 
 def test_fix9_news_and_reddit_only_recent_and_about_games():
@@ -427,12 +425,43 @@ def test_fix8_brief_orders_chart_games_by_spread_across_stores_and_labels_them()
     out = sig.build(today=today, apps=apps, new_entries=[], ratings={}, prev_ratings={}, reviews=[], gd=[], itch=[], news=[], reddit=[])
     wide = next(s for s in out if s["meta"].get("store") == "apple" and s["title"] == "Wide Sort")
     assert wide["meta"]["spread_total"] == 3 and "also in 1 charts on Google Play" in wide["text"]
-    md = brief_svc.build("r1", None, True, [{"key": "youtube", "ok": False, "skipped": True, "error": "skipped: no YOUTUBE_API_KEY"}], out)
+    md = brief_svc.build("r1", None, True, [{"key": "reddit", "ok": True, "items": 0, "error": None}], out)
     young = md.split("## Young games")[1].split("##")[0]
     assert young.index("Wide Sort") < young.index("Top One")  # more charts x countries first, then rank
     assert "Google Play" in young and "App Store" in young
     assert "## Established chart games" in md and "Old Giant" in md.split("## Established chart games")[1]
-    assert "Sources skipped: youtube" in md and "failed" not in md.split("\n## ")[0]
+    assert "Sources skipped" not in md and "failed" not in md.split("\n## ")[0] and "YouTube" not in md
+
+
+def test_brief_stays_under_its_budget_and_trims_the_least_useful_sections_first():
+    def row(i, src, rising):
+        return {"id": f"s{src}{i}", "source": src, "title": f"Game {src} {i}", "text": "pour sand " * 12,
+                "meta": {"rising": rising, "spread_total": 1000 - i}}
+    signals = ([row(i, "chart_young", True) for i in range(140)] + [row(i, "chart_new", True) for i in range(80)]
+               + [row(i, "chart_climber", True) for i in range(80)] + [row(i, "apple_chart", True) for i in range(100)]
+               + [row(i, "play_chart", False) for i in range(300)] + [row(i, "apple_reviews", False) for i in range(200)]
+               + [row(i, "play_reviews", False) for i in range(200)] + [row(i, "news", False) for i in range(50)]
+               + [row(i, "reddit", False) for i in range(50)] + [row(i, "web_itch", False) for i in range(100)])
+    nl = chr(10)
+
+    def section(md, head):  # (heading line, number of signal lines) of the section starting with head, or None
+        part = next((p for p in md.split(nl + "## ") if p.startswith(head)), None)
+        return None if part is None else (part.split(nl)[0], len(part.strip().split(nl)) - 1)
+
+    md = brief_svc.build("r1", "drinks", False, [], signals)
+    assert len(md) <= brief_svc.BUDGET
+    assert section(md, "Young games")[0].endswith("(140 of 140)")  # the rising sections stay whole
+    assert section(md, "Established chart games")[1] == 50  # only a list of what is crowded
+    # over the budget: the least useful sections are trimmed first, down to a few lines; the rising ones stay whole
+    total = len(md)
+    md2 = brief_svc.build("r1", "drinks", False, [], signals, budget=total - 6000)
+    assert len(md2) <= total - 6000
+    assert section(md2, "Young games")[1] == 140 and section(md2, "New in a chart")[1] == 80
+    assert section(md2, "Established chart games")[1] == brief_svc.MIN_LINES
+    assert section(md2, "Players on Reddit")[1] >= brief_svc.MIN_LINES
+    # a hard cap: whatever the signals, the brief fits
+    tiny = brief_svc.build("r1", None, False, [], signals, budget=20_000)
+    assert len(tiny) <= 20_000 and section(tiny, "Young games")[1] > 0
 
 
 # ---------- collection with fake sources ----------
@@ -460,11 +489,6 @@ class FakeFetcher(Fetcher):
         if "customerreviews" in url:
             return json.dumps({"feed": {"entry": [{"author": {"name": {"label": "A Person"}}, "im:rating": {"label": "2"},
                                                     "id": {"label": "r1"}, "title": {"label": "Ads"}, "content": {"label": "Too many ads"}}]}}).encode()
-        if "googleapis.com/youtube/v3/search" in url:
-            return json.dumps({"items": [{"id": {"videoId": "vid1"}, "snippet": {"title": "New sort puzzle mobile game", "channelTitle": "Games Daily",
-                                                                                  "description": "satisfying shelf sorting", "publishedAt": "2029-12-28T10:00:00Z"}}]}).encode()
-        if "googleapis.com/youtube/v3/videos" in url:
-            return json.dumps({"items": [{"id": "vid1", "statistics": {"viewCount": "123456"}}]}).encode()
         if "gamedistribution" in url:
             return json.dumps([{"Title": "Web Sort", "Url": "https://gd/1", "Description": "sort it", "Category": ["Puzzle"]}]).encode()
         if "itch.io" in url:
@@ -502,7 +526,6 @@ def fake_play(fail=None):
 def research_dirs(tmp_path, monkeypatch):
     s = get_settings()
     monkeypatch.setattr(s, "research_path", str(tmp_path / "research"))
-    monkeypatch.setattr(s, "youtube_api_key", "")
     games = tmp_path / "games.json"
     games.write_text(json.dumps({"games": [{"id": "pop-rush", "title": "Pop Rush", "description": "Pop balloons before they fly away."}]}))
     monkeypatch.setattr(s, "games_json_path", str(games))
@@ -540,24 +563,6 @@ def test_fix2_node_runner_fails_cleanly_without_node(monkeypatch):
         collectors.NodeRunner()({"cmd": "charts"})
 
 
-def test_fix3_youtube_is_skipped_without_a_key_and_collected_with_one():
-    f = FakeFetcher()
-    st, items = collectors.youtube(f, "", ["new mobile game"], datetime(2030, 1, 1, tzinfo=timezone.utc))
-    assert st["skipped"] and not st["ok"] and "no YOUTUBE_API_KEY" in st["error"] and items == [] and f.urls == []
-    st, items = collectors.youtube(f, "SECRETKEY", ["new mobile game", "sort puzzle mobile"], datetime(2030, 1, 1, tzinfo=timezone.utc))
-    assert st["ok"] and len(items) == 1 and items[0]["views"] == 123456 and items[0]["channel"] == "Games Daily"
-    assert "publishedAfter=2029-12-18T" in f.urls[0] and "order=viewCount" in f.urls[0] and "type=video" in f.urls[0]
-
-    class Failing(FakeFetcher):
-        def get(self, url, **kw):
-            raise FetchError("HTTP 403")
-    st, _ = collectors.youtube(Failing(), "SECRETKEY", ["x"], datetime(2030, 1, 1, tzinfo=timezone.utc))
-    assert not st["ok"] and "SECRETKEY" not in json.dumps(st)
-    apps = sig.derive([_entry("1", 1, summary="merge the fruit"), _entry("2", 2, summary="sort it")], None, date(2026, 1, 1))
-    terms = sig.youtube_terms(apps)
-    assert terms[:2] == ["new mobile game", "mobile game gameplay"] and len(terms) <= 20 and "merge game mobile" in terms
-
-
 def test_start_collects_writes_files_and_reports_failed_sources(research_dirs, monkeypatch):
     with SessionLocal() as db:
         r = runs.start(db, focus="sort puzzles", fetcher=FakeFetcher(), play_runner=fake_play())
@@ -567,7 +572,7 @@ def test_start_collects_writes_files_and_reports_failed_sources(research_dirs, m
         assert by["apple_chart"]["ok"] and by["apple_chart"]["items"] == 3 * 36
         assert not by["reddit"]["ok"] and "429" in by["reddit"]["error"] and by["reddit"]["items"] == 0
         assert by["play_chart"]["ok"] and by["play_details"]["ok"] and by["play_reviews"]["ok"]
-        assert by["youtube"]["skipped"] and not by["youtube"]["ok"]
+        assert "youtube" not in by  # YouTube is not a source
         data = json.loads((research_dirs / "research" / run.id / "signals.json").read_text(encoding="utf-8"))
         assert data["run_id"] == run.id and data["focus"] == "sort puzzles" and data["cleaning"]["dropped_gambling"] == 1
         srcs = [s["source"] for s in data["signals"]]
@@ -586,18 +591,14 @@ def test_start_collects_writes_files_and_reports_failed_sources(research_dirs, m
         assert {x.app_id for x in stored} == {"com.studio.shelfsort", "com.casino.slots"}
         assert next(x for x in stored if x.app_id == "com.studio.shelfsort").release_date == date(2029, 11, 20)
         brief = (research_dirs / "research" / run.id / "brief.md").read_text(encoding="utf-8")
-        assert "Google Play" in brief and "Sources skipped: youtube" in brief
+        assert "Google Play" in brief and "YouTube" not in brief
         # a second run compares with the first (per store); Google Play failing is a failed source, never filled in
-        monkeypatch.setattr(get_settings(), "youtube_api_key", "k")
         r2 = runs.start(db, fetcher=FakeFetcher(), play_runner=fake_play(fail={"charts", "details", "reviews"}))
         assert not r2["first_run"] and r2["previous_run"] == run.id
         by2 = {s["key"]: s for s in r2["sources"]}
         assert not by2["play_chart"]["ok"] and "boom" in by2["play_chart"]["error"]
-        assert by2["youtube"]["ok"] and by2["youtube"]["items"] == 1
         data2 = json.loads((research_dirs / "research" / r2["run"].id / "signals.json").read_text(encoding="utf-8"))
         assert not any(s["meta"].get("store") == "play" for s in data2["signals"])
-        yt = next(s for s in data2["signals"] if s["source"] == "youtube")
-        assert yt["url"] == "https://www.youtube.com/watch?v=vid1" and "123,456 views" in yt["text"] and "Games Daily" in yt["text"]
 
 
 # ---------- mechanics checked in code ----------
@@ -868,7 +869,7 @@ def test_feed_is_readable(tmp_path):
               {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a1", "name": "Agent",
                                                              "input": {"subagent_type": "market-researcher", "description": "mechanics and ideas"}}]}},
               {"type": "assistant", "parent_tool_use_id": "a1", "message": {"content": [{"type": "tool_use", "id": "w1", "name": "Write",
-                                                                                         "input": {"file_path": "D:/hub-studio/research/x/ideas.json"}}]}},
+                                                                                         "input": {"file_path": "D:/AdForge/studio/research/x/ideas.json"}}]}},
               {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "a1", "content": "done"}]}},
               {"type": "result", "subtype": "success", "result": "Top 5 ready", "duration_ms": 120000}]
     log.write_text("$ claude -p ...\n\n" + "\n".join(json.dumps(e) for e in events) + "\n{half", encoding="utf-8")
@@ -930,3 +931,98 @@ def test_cited_games_get_their_real_complaints_and_web_games_say_so():
     assert web_game["what_players_complain_about"] == cited_reviews.NO_REVIEWS_WEB and web_game["complaint_signal_ids"] == []
     assert play_game["complaint_signal_ids"] and play_game["what_players_complain_about"] == "from its recent 1-3 star reviews"
     assert cited_reviews.fetch(all_signals, ideas, FakeFetcher(), fake_play())[0] == []  # already reviewed: nothing fetched again
+
+
+def test_original_ignores_ordinary_words_used_as_game_names():
+    """'Arrows' and 'Layers' are chart games but also plain words; 'Rotate Rings' only describes an action."""
+    plain = {"arrows", "layers", "rotate", "rings"}
+    assert not chk._uses_name("Harvest Arrows", "tap arrow leaves", "Arrows", plain)
+    assert not chk._uses_name("Terrarium Layers", "pour sand", "Layers", plain)
+    assert not chk._uses_name("Orbit Mail", "Rotate rings of a space station", "Rotate Rings", plain)
+    assert chk._uses_name("Rotate Rings", "a ring puzzle", "Rotate Rings", plain)  # as its own title: a copy
+    assert chk._uses_name("Wordle Garden", "guess words", "Wordle", plain)  # a made-up name still counts
+    assert chk._uses_name("Fizz", "a new Block Blast for drinks", "Block Blast", plain | {"block"})  # "blast" is not plain here
+    sig = [{"id": f"s{i}", "source": "news", "url": f"u{i}", "title": "t", "text": "slide the arrows out"} for i in range(3)]
+    ctx = chk.Context.make(sig, {}, [])
+    assert "arrows" in ctx.plain_words and "slide" in ctx.plain_words
+
+
+def test_ideas_must_say_their_fun_and_why_play_again():
+    bad = chk.check_schema(idea(fun="fun", replay="", idle="you lose"))
+    assert not bad["ok"] and "fun must say" in bad["reason"] and "replay must say" in bad["reason"] and "idle must say" in bad["reason"]
+    assert chk.check_schema(idea())["ok"]
+    own = {k: v for k, v in idea().items() if k not in ("fun", "replay", "idle", "why_now", "similar_games", "mechanic_id")}
+    assert chk.check_schema(own, own=True)["ok"]  # optional for your own ideas
+    assert chk.check_idle(own, own=True)["ok"]
+    missing = idea()
+    del missing["idle"]
+    assert not chk.check_idle(missing)["ok"] and not chk.check_schema(missing)["ok"]
+
+
+@pytest.mark.parametrize("text", [
+    "the balloons pile up under the ceiling and the level is lost in about ten seconds",
+    "nothing happens: the level waits for your next move",  # a thinking game may wait
+    "the ceiling fills with balloons and the run ends within twenty seconds",
+    "the timer runs out and you finish with zero points",
+    "you score nothing and the stack never grows",
+    "three balloons float away and you lose the round",
+])
+def test_idle_lines_that_need_the_player_pass(text):
+    assert chk.check_idle(idea(idle=text))["ok"], text
+
+
+@pytest.mark.parametrize("text", [
+    "kernels keep popping and the score climbs on its own",  # Popcorn Panic played itself
+    "the bucket fills with popcorn and you earn points every second",
+    "the cups fill slowly and you still score a few points, but the round eventually ends",
+    "the level completes itself as the conveyor collects every item",
+])
+def test_idle_lines_where_the_game_plays_itself_fail(text):
+    r = chk.check_idle(idea(idle=text))
+    assert not r["ok"] and "plays itself" in r["reason"], text
+
+
+def test_a_game_that_plays_itself_fails_the_run_checks(ctx):
+    c = chk.checks(idea(idle="kernels pop by themselves and the score keeps going up"), ctx)
+    assert not c["idle"]["ok"] and all(v["ok"] for k, v in c.items() if k != "idle")
+
+
+def test_shots_take_portrait_screenshots_of_each_mechanics_best_games(tmp_path):
+    import io
+
+    from PIL import Image
+
+    from app.services.research import shots
+
+    def png(w, h):
+        b = io.BytesIO()
+        Image.new("RGB", (w, h), (200, 80, 40)).save(b, "PNG")
+        return b.getvalue()
+
+    sigs = [{"id": "a1", "source": "chart_young", "title": "Sand Blocks: Drop Puzzle", "text": "pour sand",
+             "meta": {"store": "apple", "app_id": "111", "rising": True, "spread_total": 5}},
+            {"id": "p1", "source": "play_chart", "title": "Sand Blocks: Drop Puzzle", "text": "pour sand",
+             "meta": {"store": "play", "app_id": "com.sand", "rising": True, "spread_total": 9}},
+            {"id": "a2", "source": "apple_chart", "title": "Old Sand", "text": "pour sand", "meta": {"store": "apple", "app_id": "222"}}]
+    (tmp_path / "signals.json").write_text(json.dumps({"signals": sigs}), encoding="utf-8")
+    (tmp_path / "mechanics.json").write_text(json.dumps({"mechanics": [{"id": "m1", "verb": "pour", "family": "pour sand",
+                                                                        "seen_in": ["a1", "p1", "a2"]}]}), encoding="utf-8")
+
+    class F:
+        def json(self, url, **kw):
+            assert "lookup?id=222" in url  # Sand Blocks is the same game on both stores: only its Play copy is used
+            return {"results": [{"trackId": 222, "screenshotUrls": ["https://img/wide", "https://img/tall1"]}]}
+
+        def get(self, url, **kw):
+            return png(800, 400) if url.endswith("wide") else png(400, 800)
+
+    def runner(job):
+        assert job["cmd"] == "details" and job["apps"][0]["appId"] == "com.sand"
+        return {"results": [{"app_id": "com.sand", "screenshots": ["https://img/p1", "https://img/p2", "https://img/p3"]}], "errors": []}
+
+    r = shots.take(tmp_path, fetcher=F(), play_runner=runner)
+    assert (r["mechanics"], r["games"], r["shots"]) == (1, 2, 3)  # 2 from Play, 1 portrait of 2 from the App Store
+    saved = sorted(p.name for p in (tmp_path / "shots" / "m1").iterdir())
+    assert saved == ["apple-222-1.jpg", "play-com.sand-1.jpg", "play-com.sand-2.jpg"]
+    assert max(Image.open(tmp_path / "shots" / "m1" / "play-com.sand-1.jpg").size) <= shots.MAX_SIDE
+    assert "Sand Blocks" in (tmp_path / "shots" / "index.md").read_text(encoding="utf-8")

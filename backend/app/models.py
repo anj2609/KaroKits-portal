@@ -258,6 +258,7 @@ class Brand(Base, Stamped):
     excluded_app_ids: Mapped[list] = mapped_column(Json, default=list, server_default="[]")  # brand safety: never in these games
     excluded_labels: Mapped[list] = mapped_column(Json, default=list, server_default="[]")  # ...or in these slot kinds
     excluded_kinds: Mapped[list] = mapped_column(Json, default=list, server_default="[]")  # ...or in these asset types
+    also_covers: Mapped[list] = mapped_column(Json, default=list, server_default="[]")  # asset types outside its industry it also supplies
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     colours: Mapped[list] = mapped_column(Json, default=list, server_default="[]")  # brand colours (#rrggbb), a reference for makers
     logo_creative_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # the brand's logo, a reference only

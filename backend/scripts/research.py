@@ -1,7 +1,7 @@
 """Game idea research, the code steps (docs/ideas-spec.md §1). Run by the studio's /game-ideas skill or by hand:
 
     research.py start [--run ID] [--focus "words"]   create the run (or use ID), fetch every source, write
-                                                      signals.json and context.json in D:/hub-studio/research/<run_id>/
+                                                      signals.json and context.json in D:/AdForge/studio/research/<run_id>/
     research.py status RUN STEP [--error "why"]       report progress: collecting, mechanics, ideas, scoring, done, failed
     research.py pairs RUN                             after ideas.json: check the ideas and write pairs.json, the pairs of
                                                       passing ideas the agent judges for hook, feel and depth (judgements.json)
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import app  # noqa: E402,F401  (the Windows database-driver workaround runs first)
 from app.db import SessionLocal  # noqa: E402
-from app.services.research import mechanics as mech, runs  # noqa: E402
+from app.services.research import mechanics as mech, runs, shots  # noqa: E402
 
 
 def _out():
@@ -82,6 +82,19 @@ def cmd_pairs(a) -> int:
         return 0
 
 
+def cmd_shots(a) -> int:
+    folder = runs.folder_for(a.run)
+    if not (folder / "mechanics.json").is_file():
+        print(f"error: no mechanics.json in {folder}: write the mechanics first")
+        return 1
+    r = shots.take(folder)
+    print(f"run {a.run}: {r['shots']} screenshots of {r['games']} games for {r['mechanics']} mechanics")
+    for e in r["errors"]:
+        print(f"  - {e}")
+    print(f"index {r['index']}")
+    return 0
+
+
 def cmd_finish(a) -> int:
     with SessionLocal() as db:
         try:
@@ -133,6 +146,9 @@ def main(argv=None) -> int:
     s = sub.add_parser("pairs")
     s.add_argument("run")
     s.set_defaults(fn=cmd_pairs)
+    s = sub.add_parser("shots")
+    s.add_argument("run")
+    s.set_defaults(fn=cmd_shots)
     s = sub.add_parser("finish")
     s.add_argument("run")
     s.set_defaults(fn=cmd_finish)

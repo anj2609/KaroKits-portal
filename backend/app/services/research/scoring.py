@@ -2,7 +2,7 @@
 breakdown = {part: {points, max, label, note}}.
 
 - rising (25): the mechanic's young, new, climbing and under-a-year-old games on BOTH stores, how widely they chart
-  (charts x countries) and YouTube buzz; established games add little; a mechanic seen only in web games is capped low.
+  (charts x countries); established games add little; a mechanic seen only in web games is capped low.
 - hook (15), feel (10), session_depth (15, with 4.5 for the mode/session fit): from the agent's pairwise judgements
   (pairwise.py); without judgements.json, from its self-scores, and the note says so.
 - brands (15): how many ad objects, how many of them you play with, how many any brand can supply. Valid new objects
@@ -90,26 +90,21 @@ def rising(idea: dict, sc: ScoreContext) -> dict:
     sigs = [sc.signals[i] for i in dict.fromkeys(ids) if i in sc.signals]
     games = [s for s in sigs if s.get("source") in CHART_SOURCES]
     web = [s for s in sigs if s.get("source") in WEB_SOURCES]
-    other = [s for s in sigs if s not in games and s not in web and s.get("source") != "youtube"]
+    other = [s for s in sigs if s not in games and s not in web]
     kinds = [_kind(s) for s in games]
     rising_games = [s for s, k in zip(games, kinds) if k != "established"]
     pts = sum(RISING_GAME.get(k, ESTABLISHED_GAME) for k in kinds) + WEB_GAME * len(web) + TEXT_SIGNAL * len(other)
     pts = min(15.0, pts)
     spread = sum(int((s.get("meta") or {}).get("spread_total") or (s.get("meta") or {}).get("spread") or 1) for s in rising_games)
-    pts += min(5.0, spread / 6)
-    videos, views = mech.youtube_buzz(m, sc.signals) if m else (0, 0)
-    yt = min(5.0, min(3, videos) + (math.log10(views) - 4 if views >= 10 ** 4 else 0)) if videos else 0.0
-    pts += max(0.0, yt)
+    pts += min(10.0, spread / 3)
     stores = sorted({(s.get("meta") or {}).get("store") or "apple" for s in games})
     counts = {k: kinds.count(k) for k in ("young", "new", "climber", "recent", "established")}
     note = (f"{len(rising_games)} rising games in {basis} ({counts['young']} young, {counts['new'] + counts['climber']} new or climbing, "
             f"{counts['recent']} under a year old) on {' and '.join({'apple': 'App Store', 'play': 'Google Play'}.get(x, x) for x in stores) or 'no store'}, "
             f"spread {spread} charts x countries; {counts['established']} established; {len(web)} web games")
-    if videos:
-        note += f"; YouTube: {videos} videos, {views:,} views"
     if not games:
         pts = min(pts, WEB_ONLY_CAP)
-        note = ("unproven: no App Store or Google Play game behind it (web games are a minor signal); " if web or other or videos
+        note = ("unproven: no App Store or Google Play game behind it (web games are a minor signal); " if web or other
                 else "no signals behind it; ") + note
     return _part(pts, 25, "Proof the mechanic is rising", note)
 

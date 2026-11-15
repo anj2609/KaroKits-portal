@@ -151,3 +151,79 @@ def test_sensitive_industries_get_nothing():
     from types import SimpleNamespace
     from app.services import kinds
     assert kinds.industry(SimpleNamespace(get=lambda *_: None), "gambling").sensitive is True
+
+
+# ---------- also covers: asset types outside the brand's industry ----------
+SNACK = {"name": "Snack Game", "engine": "phaser", "themes": ["party"], "sprites": [
+    {"key": "popcorn", "label": "Popcorn bucket", "file": "s/popcorn.png", "asset_type": "popcorn"},
+    {"key": "balloon", "label": "Balloon", "file": "s/balloon.png", "asset_type": "balloon"},
+]}
+SNACK_FILES = {"s/popcorn.png": png(256, 256, alpha=True), "s/balloon.png": png(256, 256, alpha=True)}
+
+
+def test_also_covers_is_validated_returned_and_audited(client, admin):
+    b = client.post("/api/v1/admin/brands", headers=admin,
+                    json={"name": "FizzCo", "industry": "soft_drinks", "also_covers": ["popcorn", "candy", "popcorn"]})
+    assert b.status_code == 201, b.text
+    b = b.json()
+    assert b["also_covers"] == ["popcorn", "candy"]
+    patch = lambda body: client.patch(f"/api/v1/admin/brands/{b['id']}", headers=admin, json=body)  # noqa: E731
+    for keys, code in ((["nonsense"], "bad_asset_kind"), (["balloon"], "already_covered"), (["cup"], "already_covered")):
+        r = patch({"also_covers": keys})
+        assert r.status_code == 422 and r.json()["error"]["code"] == code, r.text
+    r = patch({"also_covers": ["popcorn"], "excluded_kinds": ["popcorn"]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "kind_excluded"
+    r = patch({"also_covers": ["popcorn", "sneaker"]})
+    assert r.status_code == 200 and r.json()["also_covers"] == ["popcorn", "sneaker"]
+    assert client.get(f"/api/v1/admin/brands/{b['id']}", headers=admin).json()["also_covers"] == ["popcorn", "sneaker"]
+    items = client.get("/api/v1/admin/audit?page_size=100", headers=admin).json()["items"]
+    upd = [a for a in items if a["action"] == "brand.update" and (a.get("detail") or {}).get("also_covers")]
+    assert upd and upd[0]["detail"]["also_covers"] == {"before": ["popcorn", "candy"], "after": ["popcorn", "sneaker"]}
+    # an industry change that makes a type the brand's own drops it from also_covers
+    r = patch({"industry": "sportswear"})
+    assert r.status_code == 200 and r.json()["also_covers"] == ["popcorn"]
+    # a brand of a sensitive industry places nothing, so it cannot cover anything either
+    r = client.post("/api/v1/admin/brands", headers=admin, json={"name": "Brewer", "industry": "alcohol", "also_covers": ["popcorn"]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "sensitive_industry"
+    r = patch({"industry": "alcohol"})
+    assert r.status_code == 200 and r.json()["also_covers"] == []
+
+
+def test_also_covered_types_join_the_checklist_uploads_and_campaigns(client, api, admin):
+    game = register(client, api, admin, "snack-game", SNACK, SNACK_FILES)
+    b = brand(client, admin)
+    rows = {r["kind"]["key"] for r in client.get(f"/api/v1/admin/brands/{b['id']}/checklist", headers=admin).json()["rows"]}
+    assert rows == {"balloon"}  # a drinks brand: no popcorn yet
+    assert upload(client, admin, b, "popcorn", png(256, 256, alpha=True)).status_code == 422
+    assert client.patch(f"/api/v1/admin/brands/{b['id']}", headers=admin, json={"also_covers": ["popcorn"]}).status_code == 200
+    cl = client.get(f"/api/v1/admin/brands/{b['id']}/checklist", headers=admin).json()
+    rows = {r["kind"]["key"]: r for r in cl["rows"]}
+    assert set(rows) == {"balloon", "popcorn"} and rows["popcorn"]["also_covered"] and not rows["balloon"]["also_covered"]
+    assert rows["popcorn"]["kind"]["size"] == "256x256" and rows["popcorn"]["kind"]["shape"] == "outline"
+    assert [v["variant"] for v in rows["popcorn"]["variants"]] == ["main"]
+    r = upload(client, admin, b, "popcorn", png(256, 256, alpha=True))
+    assert r.status_code == 200, r.text
+    pic = r.json()["picture"]["id"]
+    client.post(f"/api/v1/admin/brands/{b['id']}/campaigns", headers=admin, json={"name": "Movie night"})  # asset_kinds None: all it has
+    assert runtime_creatives(api, game)["popcorn"] == pic
+    # excluding it again takes it out of the brand's types
+    client.patch(f"/api/v1/admin/brands/{b['id']}", headers=admin, json={"excluded_kinds": ["popcorn"]})
+    got = client.get(f"/api/v1/admin/brands/{b['id']}", headers=admin).json()
+    assert got["also_covers"] == [] and got["excluded_kinds"] == ["popcorn"]
+
+
+def test_also_covers_cannot_take_a_type_only_sensitive_industries_supply(client, api, admin):
+    register(client, api, admin, "snack-game", SNACK, SNACK_FILES)
+    b = brand(client, admin)
+    assert client.patch(f"/api/v1/admin/brands/{b['id']}", headers=admin, json={"also_covers": ["popcorn"]}).status_code == 200
+    # popcorn becomes an alcohol-only type (the industries are edited)
+    for key, name, sens in (("snacks_confectionery", "Snacks", False), ("entertainment", "Entertainment", False)):
+        assert client.put(f"/api/v1/admin/industries/{key}", headers=admin, json={"name": name, "asset_kinds": [], "sensitive": sens}).status_code == 200
+    assert client.put("/api/v1/admin/industries/alcohol", headers=admin,
+                      json={"name": "Alcohol", "asset_kinds": ["popcorn"], "sensitive": True}).status_code == 200
+    r = client.patch(f"/api/v1/admin/brands/{b['id']}", headers=admin, json={"also_covers": ["popcorn"]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "sensitive_kind"
+    # stored before the change: no longer suppliable (checklist, upload)
+    rows = {r["kind"]["key"] for r in client.get(f"/api/v1/admin/brands/{b['id']}/checklist", headers=admin).json()["rows"]}
+    assert "popcorn" not in rows
+    assert upload(client, admin, b, "popcorn", png(256, 256, alpha=True)).status_code == 422

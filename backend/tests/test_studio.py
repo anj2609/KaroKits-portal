@@ -44,7 +44,7 @@ LOG = [
     "$ claude -p \"/make-game requests/fizz-party.json\"",
     lead_bash("b1", 'node .claude/scripts/studio-status.mjs fizz-party building --step "Style and brief"'),
     agent_call("a1", "style-scout"), agent_call("a2", "game-designer"),
-    write_by("a1", "D:/hub-studio/styles/fizz-party.md"), progress("a1", "style-scout", "Searching for party palettes"),
+    write_by("a1", "D:/AdForge/studio/styles/fizz-party.md"), progress("a1", "style-scout", "Searching for party palettes"),
     write_by("a2", "D:/games/games/fizz-party/design/game-brief.md"), note("a1"), note("a2"),
     agent_call("a3", "gameplay-programmer"), agent_call("a4", "technical-artist"),
     write_by("a3", "D:/games/games/fizz-party/src/game/rules.ts"), write_by("a3", "D:/games/games/fizz-party/src/game/rules.ts"),
@@ -76,8 +76,7 @@ def test_floor_reads_rooms_from_the_log_while_building(tmp_path):
     assert rooms["scout"]["state"] == "done" and rooms["scout"]["line"] == "style card written"
     assert rooms["designer"]["line"] == "game brief written"
     assert rooms["gameplay"]["state"] == "done" and rooms["gameplay"]["line"] == "2 files written"  # the same file twice counts once
-    assert rooms["artist"]["state"] == "working" and rooms["artist"]["line"].startswith("Drawing the balloon")
-    assert len(rooms["artist"]["line"]) <= floor.LINE_MAX
+    assert rooms["artist"]["state"] == "working" and rooms["artist"]["line"] == "job"  # no tool used yet: its job title
     assert rooms["ui"]["state"] == rooms["qa"]["state"] == rooms["ship"]["state"] == "waiting"
 
 
@@ -180,3 +179,60 @@ def test_command_runs_make_game_headless_with_the_adforge_login():
     assert cmd[:4] == ["claude", "-p", "/make-game requests/fizz-party.json", "--permission-mode"] and "stream-json" in cmd
     env = builds.env()
     assert env["ADFORGE_PASSWORD"] == get_settings().admin_password and env["ADFORGE_API"].startswith("http")
+
+
+def test_resume_carries_on_a_stopped_build_in_the_same_log(client, admin, studio, monkeypatch, tmp_path):
+    calls = {}
+
+    def fake_launch(gid, log, resume_from=None):
+        calls.update(gid=gid, log=str(log), resume_from=resume_from)
+        return 4242
+
+    monkeypatch.setattr(builds, "launch", fake_launch)
+    monkeypatch.setattr(builds.jobs, "alive", lambda pid: pid == 4242)
+    log = _log(tmp_path, LOG)
+    with SessionLocal() as db:
+        b = StudioBuild(game_id="fizz-party", title="Fizz Party", status="failed", error="stopped", pid=1, request={}, log_path=str(log))
+        db.add(b)
+        db.commit()
+        bid = b.id
+    r = client.post(f"/api/v1/admin/studio/builds/{bid}/resume", headers=admin)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_game_folder"
+    (studio / "games" / "games" / "fizz-party").mkdir(parents=True)
+    r = client.post(f"/api/v1/admin/studio/builds/{bid}/resume", headers=admin)
+    assert r.status_code == 200, r.text
+    assert calls == {"gid": "fizz-party", "log": str(log), "resume_from": "Style and brief"}  # the lead's last reported step
+    rooms = {x["key"]: x for x in r.json()["rooms"]}
+    assert r.json()["status"] == "building" and rooms["scout"]["state"] == "done"  # finished rooms stay done
+    assert client.post(f"/api/v1/admin/studio/builds/{bid}/resume", headers=admin).status_code == 409  # already building
+
+
+def test_headless_runs_wait_for_slow_background_agents():
+    assert builds.env()["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] == "0"
+    assert builds.command("claude", "x", "Checks")[2] == '/make-game requests/x.json resume from "Checks"'
+
+
+def test_floor_shows_an_agent_the_lead_sent_back_as_working(tmp_path):
+    lines = LOG + [note("a4"), agent_call("a7", "qa-tester"), note("a7"), write_by("a7", "D:/g/tests/x.spec.ts")]
+    rooms = {r["key"]: r for r in floor.rooms(floor.read(_log(tmp_path, lines)), running=True, build_status="building")}
+    assert rooms["qa"]["state"] == "working"  # it finished once, then the lead's SendMessage set it going again
+    rooms = {r["key"]: r for r in floor.rooms(floor.read(_log(tmp_path, lines + [note("a7")])), running=True, build_status="building")}
+    assert rooms["qa"]["state"] == "done"
+
+
+def test_working_lines_are_plain_words_and_the_lead_counts_the_busy_rooms(tmp_path):
+    assert floor.friendly("Read", {"file_path": "D:/games/games/x/design/game-brief.md"}) == "reading the brief"
+    assert floor.friendly("Read", {"file_path": "D:/AdForge/studio/styles/glass-jar.md"}) == "reading the style card"
+    assert floor.friendly("Bash", {"command": "cd D:/games/games/x && npm run check 2>&1 | tail"}) == "running the checks"
+    assert floor.friendly("Bash", {"command": "npm run shots"}) == "taking screenshots"
+    assert floor.friendly("Write", {"file_path": "D:/g/src/game/play.ts"}) == "writing play.ts"
+    assert floor._job("Rules job for Popcorn Panic") == "rules job"
+    lines = LOG + [write_by("a4", "D:/g/assets/sprites/balloon.png"), agent_call("a5", "ui-programmer", "Style job for Fizz")]
+    parsed = floor.read(_log(tmp_path, lines))
+    rooms = floor.rooms(parsed, running=True, build_status="building")
+    by = {r["key"]: r for r in rooms}
+    assert by["artist"]["line"] == "writing a picture" and by["ui"]["line"] == "style job"
+    lead = floor.lead(parsed, rooms, running=True, build_status="building")
+    assert lead["state"] == "working" and lead["line"] == "2 rooms working at once" and lead["talking"] == ["Artist", "UI"]
+    assert lead["step"] == "Style and brief"
+    assert floor.lead(parsed, rooms, running=False, build_status="done")["line"] == "game shipped"

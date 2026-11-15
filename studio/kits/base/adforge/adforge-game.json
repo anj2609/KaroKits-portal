@@ -1,0 +1,16 @@
+{
+  "name": "Tap Demo",
+  "engine": "phaser",
+  "themes": [
+    "arcade"
+  ],
+  "sprites": [
+    {
+      "key": "demo_target",
+      "label": "Target",
+      "group": "Pieces",
+      "file": "sprites/demo_target.png",
+      "asset_type": "coin"
+    }
+  ]
+}

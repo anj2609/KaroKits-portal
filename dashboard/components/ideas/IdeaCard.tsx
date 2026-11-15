@@ -125,6 +125,11 @@ export function IdeaCard({ idea, onChanged, compact }: { idea: Idea; onChanged: 
         {f.build_effort && <Chip>Build effort: {f.build_effort}</Chip>}
       </div>
 
+      {(f.fun || f.replay || f.idle) && <div className="mt-4 grid gap-3 rounded-lg bg-brand-soft/60 px-3 py-2.5 sm:grid-cols-2">
+        {f.fun && <Row label="The fun">{f.fun}</Row>}
+        {f.replay && <Row label="Why play again">{f.replay}</Row>}
+        {f.idle && <div className="sm:col-span-2"><Row label="If you do nothing">{f.idle}</Row></div>}
+      </div>}
       <div className="mt-4 grid grid-cols-2 gap-3">
         <Row label="Player action">{f.player_action}</Row>
         <Row label="A run ends">{f.run_ends}</Row>

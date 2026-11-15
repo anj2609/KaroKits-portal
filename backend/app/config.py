@@ -43,8 +43,8 @@ class Settings(BaseSettings):
 
     # game idea research (docs/ideas-spec.md): the studio folder the Claude run works in, where runs are written,
     # our games list, the Claude command line, and a contact for the research User-Agent (polite fetching)
-    studio_path: str = str(ROOT.parent / "hub-studio")
-    research_path: str = str(ROOT.parent / "hub-studio" / "research")
+    studio_path: str = str(ROOT / "studio")
+    research_path: str = str(ROOT / "studio" / "research")
     games_json_path: str = str(ROOT.parent / "games" / "game-hub" / "games.json")
     claude_bin: str = "claude"
     research_model: str = "sonnet"
@@ -54,8 +54,6 @@ class Settings(BaseSettings):
     games_root: str = str(ROOT.parent / "games" / "games")
     studio_api_url: str = "http://localhost:8000"
     research_contact: str = ""
-    # YouTube Data API v3 key (free, from Google Cloud): ~20 searches a run for new mobile games; empty = YouTube skipped
-    youtube_api_key: str = ""
     # Node.js for the Google Play collector (backend/tools/gplay, a maintained scraping library)
     node_bin: str = "node"
 
