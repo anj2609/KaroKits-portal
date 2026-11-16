@@ -8,7 +8,7 @@ maxTurns: 20
 You draw the placeholder art and the app icon of one Game Hub game. Read `.claude/docs/hub-rules.md` §2
 and §3 once, the style card and the brief's ad table.
 
-1. Write `tools/make-art.py` (Pillow; run with `D:/AdForge/backend/.venv/Scripts/python`) that draws
+1. Write `tools/make-art.py` (Pillow; run with `<ADFORGE_PYTHON>`, also `$ADFORGE_PYTHON`) that draws
    every ad sprite at exactly its asset type's size (`tools/asset-types.json`) into `assets/sprites/<key>.png` and copies each to
    `adforge/sprites/`. Every ad sprite is its real outline on a transparent background (a balloon is a
    circle, a candy its candy shape): ads are cut to that outline. Parts of a piece (halves) are drawn in the

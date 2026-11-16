@@ -8,18 +8,22 @@ allowed-tools: Read, Bash, Agent
 # Find game ideas
 
 You are the research lead. **Code collects, checks and scores; the `market-researcher` agent writes and judges; you
-coordinate.** The contract is `D:/AdForge/docs/ideas-spec.md`; do not re-read it beyond what a step needs.
+coordinate.** The contract is `<ADFORGE_ROOT>/docs/ideas-spec.md`; do not re-read it beyond what a step needs.
 Our games are casual portrait one-thumb games played on phones: the market is mobile.
 
 **Headless:** AdForge may run this with nobody watching. Never ask a question; decide and say so in your reply.
 Never invent signals, numbers or games. A source that failed stays failed.
 
-`PY` = `D:/AdForge/backend/.venv/Scripts/python` and `R` = `D:/AdForge/backend/scripts/research.py`.
+`PY` and `R` are the `py=` and `r=` arguments: AdForge's Python and its `research.py`, exactly as allowed for this
+run, so always type them exactly as given. `<ADFORGE_ROOT>` is `R` without `/backend/scripts/research.py`. By hand,
+without them: `node .claude/scripts/paths.mjs` prints `ADFORGE_PYTHON` (= `PY`) and `ADFORGE_ROOT`
+(`R` = `<ADFORGE_ROOT>/backend/scripts/research.py`).
 
-**Arguments:** `run=<id>` (AdForge already created the run) and/or focus words (everything else).
+**Arguments:** `run=<id>` (AdForge already created the run), `py=<path>` and `r=<path>` (AdForge passes both), and/or
+focus words (everything else).
 
 1. **Collect:** `PY R start [--run <id>] [--focus "<focus>"]`. It prints the run id and its folder
-   (`D:/AdForge/studio/research/<run_id>`). If it fails, stop and reply with its error. Google Play is slow (a few
+   (`<ADFORGE_ROOT>/studio/research/<run_id>`). If it fails, stop and reply with its error. Google Play is slow (a few
    minutes, ≥ 1 s per call): wait for it. Read only the summary it prints, not `signals.json` or `brief.md`.
 2. **Mechanics:** `PY R status <run_id> mechanics`. Start ONE `market-researcher` agent with the folder path, the
    focus (if any), and "do Job 1 only". When it returns, check `mechanics.json` exists (`ls`). If not:

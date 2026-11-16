@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app.config import get_settings
+from app.config import ROOT, get_settings, venv_python
 from app.db import SessionLocal
 from app.models import GameIdea, ResearchChartRank, ResearchRun
 from app.services.research import (brief as brief_svc, checks as chk, collectors, jobs, mechanics as mech, pairwise, runs, scoring,
@@ -889,10 +889,12 @@ def test_parse_feed_rss_and_atom():
 
 def test_command_line():
     cmd = jobs.command("claude.exe", "run1", "puzzle drinks")
-    assert cmd[:3] == ["claude.exe", "-p", "/game-ideas run=run1 puzzle drinks"]
+    py, script = str(venv_python()).replace("\\", "/"), str(ROOT / "backend" / "scripts" / "research.py").replace("\\", "/")
+    # the skill gets the exact python and script it is allowed to run, so it works on Windows and elsewhere
+    assert cmd[:3] == ["claude.exe", "-p", f"/game-ideas run=run1 py={py} r={script} puzzle drinks"]
     for flag in ("--output-format", "stream-json", "--verbose", "--model", "--permission-mode", "acceptEdits", "--add-dir"):
         assert flag in cmd
-    assert any(c.startswith("Bash(") and "research.py *" in c for c in cmd)  # start, pairs, status and finish are all allowed
+    assert f"Bash({py} {script} *)" in cmd  # start, pairs, status and finish are all allowed
 
 
 def test_parse_feed_with_html_entities():

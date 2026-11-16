@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ... import clock
-from ...config import ROOT, get_settings
+from ...config import ROOT, get_settings, studio_env
 from ...models import AssetKind, GameIdea, StudioBuild
 from .. import kinds as kinds_svc
 from ..research import jobs
@@ -139,7 +139,7 @@ def prepare(db: Session, idea: GameIdea, started_by: str) -> tuple[dict, list[st
 # ---------- the Claude run ----------
 def command(claude: str, gid: str, resume_from: str | None = None) -> list[str]:
     s = get_settings()
-    root = Path(s.games_root).parent  # D:/games: the games and the hub
+    root = Path(s.games_root).parent  # the games and the hub (D:/games on the studio PC)
     prompt = f"/make-game requests/{gid}.json" + (f' resume from "{resume_from}"' if resume_from else "")
     return [claude, "-p", prompt, "--permission-mode", "auto",
             "--output-format", "stream-json", "--verbose", "--model", s.studio_model,
@@ -150,7 +150,7 @@ def env() -> dict:
     s = get_settings()
     # CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0: wait for background agents however long they take (headless runs
     # otherwise stop an agent that is still working 10 minutes after the lead's last message)
-    return {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0",
+    return {**os.environ, **studio_env(), "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0",
             "ADFORGE_EMAIL": s.admin_email, "ADFORGE_PASSWORD": s.admin_password, "ADFORGE_API": s.studio_api_url}
 
 

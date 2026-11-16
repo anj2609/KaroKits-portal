@@ -21,7 +21,7 @@ and timeouts are already configured: do not change `playwright.config.ts`.
    opens pause and Back again resumes; Back on the title sets `exited`. Fresh storage shows the how-to
    screen before the first round: `startRound` goes through it.
 2. `tests/integration/adswap.spec.ts`: wrap `Phaser.Loader.LoaderPlugin.prototype.addFile` like the
-   real SDK (`D:/AdForge/sdk/js/adforge-game.js`) so every sprite key loads an opaque square test ad;
+   real SDK (`<ADFORGE_ROOT>/sdk/js/adforge-game.js`) so every sprite key loads an opaque square test ad;
    the game still boots and plays.
 3. `tools/shots.config.mjs`: title, **how-to** (title, Space, `until('howto')`), play (first-play hint;
    from the how-to screen `tapNamed('play')`), play mid-round, pause, game over (and any other screen),

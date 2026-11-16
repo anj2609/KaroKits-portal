@@ -98,7 +98,7 @@ over) to show the wiring.
 `@boot` tests in `tests/integration/boot.spec.ts`, `tests/integration/kit.ts` and
 `tests/integration/idle.spec.ts`. If a game needs something new that *every* game
 would need (a platform or AdForge matter, not a look or feel), log a decision; it is then added
-to the kit in `D:/AdForge/studio/kits/base`.
+to the kit in `<ADFORGE_ROOT>/studio/kits/base`.
 
 ## Commands
 

@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -65,3 +66,18 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def venv_python() -> Path:
+    """The backend's own Python (its .venv, which has Pillow), on Windows or elsewhere."""
+    venv = ROOT / "backend" / ".venv"
+    return venv / "Scripts" / "python.exe" if os.name == "nt" else venv / "bin" / "python"
+
+
+def studio_env() -> dict[str, str]:
+    """Where the studio's Claude runs find things (studio/.claude/scripts/paths.mjs reads the same names): AdForge,
+    the games, the Game Hub and the Python for the art and research scripts. Forward slashes on every system."""
+    s = get_settings()
+    return {k: str(v).replace("\\", "/") for k, v in {
+        "ADFORGE_ROOT": ROOT, "GAMES_ROOT": s.games_root, "HUB_ROOT": Path(s.games_json_path).parent,
+        "ADFORGE_PYTHON": venv_python()}.items()}

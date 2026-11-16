@@ -13,6 +13,9 @@ You are the studio lead. **The agents write the game; you coordinate, check and 
 **Headless:** AdForge runs this with nobody watching. Never ask a question; decide and note it in
 the log. The AdForge login is in `ADFORGE_EMAIL` / `ADFORGE_PASSWORD`.
 
+**Paths:** first run `node .claude/scripts/paths.mjs` once; `<GAMES_ROOT>`, `<HUB_ROOT>`, `<ADFORGE_ROOT>` and
+`<ADFORGE_PYTHON>` below and in the agents' files are its absolute paths (give them to every agent).
+
 **Input:** an idea, or `requests/<id>.json` from AdForge (its `id` and `title` are fixed; `pitch`,
 `core_action`, `win_lose`, `mode`, `session_seconds` are the game; `genre`/`look` steer the style;
 `ad_slots` are the starting ad list). Without a request, pick a title and a kebab-case id. Backgrounds
@@ -25,14 +28,14 @@ fresh agents, and report progress the same way.
 
 **Progress:** at the start of each step run
 `node .claude/scripts/studio-status.mjs <id> building --step "<step>"`; at the end `... done --json
-'{"minutes": N, "style_card": "styles/<card>.md", "evidence_dir": "D:/games/games/<id>/production/qa/evidence/<id>"}'`;
+'{"minutes": N, "style_card": "styles/<card>.md", "evidence_dir": "<GAMES_ROOT>/<id>/production/qa/evidence/<id>"}'`;
 on giving up `... failed --error "<why>"`.
 
 ## Steps (agents in the same step run in parallel: one message, several Agent calls)
 1. **Style and brief.** Run `node .claude/scripts/new-hub-game.mjs <id> "<Title>"` (makes
-   `D:/games/games/<id>` from the kit, `npm ci`). At the same time start `style-scout` (idea, genre,
+   `<GAMES_ROOT>/<id>` from the kit, `npm ci`). At the same time start `style-scout` (idea, genre,
    look, the candidate sprite keys) and `game-designer` (the request or idea, the same sprite keys,
-   write to `D:/games/games/<id>/design/game-brief.md`). When the card exists, put its path in the
+   write to `<GAMES_ROOT>/<id>/design/game-brief.md`). When the card exists, put its path in the
    brief's Style line yourself (one Edit).
    **Idle gate (before step 2):** read the brief's `**If the player does nothing:**` section (and its
    `**How to play:**` steps). If either is missing, or an idle player would score or progress (things
@@ -58,7 +61,7 @@ on giving up `... failed --error "<why>"`.
    `npm run check` fails** (the game scores or progresses with nobody playing): that is a design fault,
    fixed in the game (and the brief), never by weakening the bot or the check. If it still fails after
    the fix round, stop with `failed --error "idle check"`.
-6. **Ship:** (refused without the game's own `icon.png`; it becomes the hub icon) `node .claude/scripts/ship-hub-game.mjs D:/games/games/<id> "<one-line description>" --color <primary hex from the card>`.
+6. **Ship:** (refused without the game's own `icon.png`; it becomes the hub icon) `node .claude/scripts/ship-hub-game.mjs <GAMES_ROOT>/<id> "<one-line description>" --color <primary hex from the card>`.
 7. **Log:** `process/<id>-log.md`: step, minutes, what happened, what went wrong. Then mark done.
 
 ## Rules for you

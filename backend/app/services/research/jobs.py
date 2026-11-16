@@ -10,7 +10,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-from ...config import ROOT, get_settings
+from ...config import ROOT, get_settings, studio_env, venv_python
 
 _procs: dict[int, subprocess.Popen] = {}  # pid -> process started by this server (polled, so it is reaped)
 _lock = threading.Lock()
@@ -54,9 +54,10 @@ def find_claude() -> str | None:
 
 def command(claude: str, run_id: str, focus: str) -> list[str]:
     s = get_settings()
-    py = str(ROOT / "backend" / ".venv" / "Scripts" / "python").replace("\\", "/")
+    py = str(venv_python()).replace("\\", "/")
     script = str(ROOT / "backend" / "scripts" / "research.py").replace("\\", "/")
-    prompt = f"/game-ideas run={run_id} {focus}".strip()
+    # py= and r=: the exact commands allowed below, so the skill runs them as written on any computer
+    prompt = f"/game-ideas run={run_id} py={py} r={script} {focus}".strip()
     # headless: the skill's own steps (the research script, ls) are allowed up front, or the run would stop at a prompt
     return [claude, "-p", prompt, "--output-format", "stream-json", "--verbose", "--model", s.research_model,
             "--permission-mode", "acceptEdits",
@@ -77,7 +78,7 @@ def launch(run_id: str, focus: str, log: Path) -> int:
     with open(log, "wb") as out:
         out.write(f"$ claude -p \"{cmd[2]}\" (in {cwd})\n\n".encode())
         out.flush()
-        proc = subprocess.Popen(cmd, cwd=cwd, env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1",
+        proc = subprocess.Popen(cmd, cwd=cwd, env={**os.environ, **studio_env(), "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1",
                                                      "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"}, stdout=out,
                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=flags,
                                 start_new_session=os.name != "nt")

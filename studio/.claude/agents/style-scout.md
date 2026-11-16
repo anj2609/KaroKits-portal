@@ -7,7 +7,7 @@ maxTurns: 14
 ---
 You find a look for ONE new Game Hub game that no other hub game has, and write it as a style card.
 
-1. Read `styles/index.md` (looks already taken) and the hub list (`D:/games/game-hub/games.json`: titles,
+1. Read `styles/index.md` (looks already taken) and the hub list (`<HUB_ROOT>/games.json`: titles,
    themes). Read ONE existing card for the shape.
 2. Do 2 to 4 web searches: the game's mood and setting, the genre's best current examples, and one
    outside source (posters, packaging, print, interiors) so it isn't game-generic. Principles only:

@@ -7,11 +7,12 @@
 //
 // The game id is the folder name; the title is adforge/adforge-game.json's `name`.
 // Env: ADFORGE_PASSWORD (required), ADFORGE_API (default http://localhost:8000),
-//      ADFORGE_ROOT (D:/AdForge), HUB_ROOT (D:/games/game-hub).
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+//      ADFORGE_ROOT, HUB_ROOT, ADFORGE_PYTHON (paths.mjs: AdForge sets them; else the usual layout).
+import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ADFORGE_PYTHON, ADFORGE_ROOT, HUB_ROOT } from './paths.mjs';
 
 const args = process.argv.slice(2);
 const ci = args.indexOf('--color');
@@ -34,14 +35,13 @@ try {
 }
 const man = JSON.parse(readFileSync(join(dir, 'adforge/adforge-game.json'), 'utf8'));
 const title = man.name;
-const adforge = process.env.ADFORGE_ROOT ?? 'D:/AdForge';
-const hub = process.env.HUB_ROOT ?? 'D:/games/game-hub';
+const adforge = ADFORGE_ROOT;
+const hub = HUB_ROOT;
 const password = process.env.ADFORGE_PASSWORD;
 if (!password) { console.error('set ADFORGE_PASSWORD (the AdForge admin password)'); process.exit(2); }
 
 // 1. AdForge: app + one slot per sprite, at the sprite's size.
-const py = join(adforge, 'backend/.venv/Scripts/python.exe');
-execFileSync(existsSync(py) ? py : 'python', [join(adforge, 'backend/scripts/register_game.py'),
+execFileSync(ADFORGE_PYTHON, [join(adforge, 'backend/scripts/register_game.py'),
   '--api', process.env.ADFORGE_API ?? 'http://localhost:8000', '--email', process.env.ADFORGE_EMAIL ?? 'admin@adforge.local', '--password', password,
   '--app-key', id, '--name', title, '--dir', join(dir, 'adforge')], { stdio: 'inherit' });
 

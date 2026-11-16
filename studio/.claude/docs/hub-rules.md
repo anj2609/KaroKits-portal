@@ -90,7 +90,7 @@ pop-ups. Quality bar: a brand would be proud to be in it.
   and `adEvent(key, kind)` for each player interaction with an ad sprite (popped, sliced, collected, stacked, served...).
 - No ad SDKs, networks, trackers or requests other than the kit's AdForge ones.
 - Placeholder art is script-drawn (`tools/make-art.py`, run with
-  `D:/AdForge/backend/.venv/Scripts/python`), at exactly each asset type's size, in this game's style.
+  `<ADFORGE_PYTHON>`, also `$ADFORGE_PYTHON`), at exactly each asset type's size, in this game's style.
 
 ## 3. Identity
 Every game looks and sounds like itself: its own style card (`styles/<card>.md`), its own `style.ts`

@@ -6,7 +6,7 @@ model: sonnet
 maxTurns: 10
 ---
 You write one hub game's one-page brief. Read `.claude/docs/hub-rules.md` once and the request you
-are given; read `D:/games/games/pipe-pour/design/game-brief.md` for the shape. Then write the brief in
+are given; read `<GAMES_ROOT>/pipe-pour/design/game-brief.md` for the shape. Then write the brief in
 ONE Write to the path you are given:
 
 - **Pitch** (2 lines) and **Style** (the card path if given, else "TBD"; how it differs from hub games).
