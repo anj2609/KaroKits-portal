@@ -92,6 +92,13 @@ pop-ups. Quality bar: a brand would be proud to be in it.
 Every game looks and sounds like itself: its own style card (`styles/<card>.md`), its own `style.ts`
 (palette, type, buttons, panels, sounds), its own screens. Never copy another game's style or UI code.
 Only the kit (AdForge, hub, save, checks) is shared.
+- **App icon:** every game ships its own `icon.png` at the project root, the picture the hub shows on the
+  game's cards, in the library and on its page (without it the hub shows the title's first letter). Drawn by
+  the technical artist in `tools/make-art.py` with the kit's `tools/icon_kit.py`: 1024 x 1024, an opaque
+  full-bleed square (the hub and phones round the corners), the game's hero object big and centred on a lit
+  background in the card's palette, 2 or 3 pieces at most, recognisable at 60 px. Never letters, words or the
+  title, never a brand's logo, never the kit demo's icon. `npm run check` (step `icon`) and the ship step
+  refuse a game without it.
 
 ## 4. A complete game
 Title (best score or progress, play, `?` how-to button, sound/music/vibration toggles, back-to-hub), the
@@ -103,11 +110,12 @@ win card (score, best, retry, home).
 `npm run check` passes (types, unit, build, single build, browser tests incl. the kit's Back and how-to
 tests, the idle check against QA's bot score,
 AdForge check: asset types at their exact sizes, themes, no backgrounds, and measurement: `runEnd`/`levelEnd` and
-`adEvent` on every branded piece), `npm run shots` makes every screen and `sheet.png`, the lead looked at `sheet.png`,
+`adEvent` on every branded piece; the icon check), `npm run shots` makes every screen and `sheet.png`, the lead looked
+at `sheet.png` and `icon-preview.png`,
 and the game is shipped to AdForge and the hub. A person then plays it on a phone.
 
 ## 6. Working cheaply (the studio pays per token)
 - Write whole files in one Write; run `npm run check` (one summary) instead of separate commands.
 - Read only the files you need; never re-read a file you just wrote.
-- Look at screenshots only through `sheet.png` (one small image), not one by one.
+- Look at screenshots only through `sheet.png` and `icon-preview.png` (small images), not one by one.
 - Report back in a few lines: what you made, what passed, anything left.

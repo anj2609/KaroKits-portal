@@ -11,7 +11,7 @@ alike. Do not copy another game's UI or feel code.
 
 The project ships as a tiny placeholder game ("Tap Demo", deliberately plain: title, how-to, play,
 over) to show the wiring.
-**Replace everything in `src/game/`, `assets/`, `adforge/` and `data/`.**
+**Replace everything in `src/game/`, `assets/`, `adforge/` and `data/`, and `icon.png`.**
 
 ## What the kit does
 
@@ -25,12 +25,14 @@ over) to show the wiring.
 | `src/kit/testing.ts` | `window.game` for the checks: `scene` (top running scene's key), `state` (that scene's `state`, or what `exposeState()` gave), `play` (the scene object), `press(code)`, `hold(code, on)`, `tap(x, y)`, `swipe([[x, y], ...])`, `back()` (Android's back button), `exited` (true once the game asked to leave), `step(n)` (with `?manual=1` only `step` advances the game), `named(name)` / `tapNamed(name)` (a game object by its `setName` name: the title's `help` and `play`, the how-to screen's `play`), `measured` (every `levelEnd` / `runEnd` so far). |
 | `src/kit/index.ts` | What games import: `import { startGame, W, H, Store, vibrate, inHub, exitToHub, exposeState, hasAd } from './kit'`. |
 | `src/hook.ts` | The studio's hook types and `?manual=1` / `?seed=`. |
-| `tools/check.mjs` | **`npm run check`**: types, unit, build, single build, browser tests (`e2e`), the **idle check** (`idle`, contract 12), AdForge check, one line each; full output in `production/qa/check.log`. `npm run check -- e2e` runs one step. |
+| `tools/check.mjs` | **`npm run check`**: types, unit, build, single build, browser tests (`e2e`), the **idle check** (`idle`, contract 12), AdForge check, the app icon check (`icon`, contract 13), one line each; full output in `production/qa/check.log`. `npm run check -- e2e` runs one step. |
 | `tests/integration/kit.ts` | Helpers for browser tests: `open`, `stepUntil`, `startRound` (title → how-to screen if shown → play), `writeBotScore({ score, seconds, levels? })`. |
 | `tests/integration/idle.spec.ts` | The idle check (`@idle`): a round with no input, 1.5× the session length on the scene clock, against QA's bot score. |
 | `tools/shots.mjs` | **`npm run shots`**: every screen listed in `tools/shots.config.mjs` at 720×1280 into `production/qa/evidence/<id>/`, plus **`sheet.png`**, all screens on one small image (the one to review). |
 | `tools/browser.mjs` | Finds the installed Chrome/Edge for the checks (WebGL in software). |
 | `tools/adforge-check.mjs` | The ad-able sprites check (`node tools/adforge-check.mjs .`). |
+| `tools/icon_kit.py` | Building blocks for the game's app icon (`Icon(top, bottom)`, `backdrop`, `glow`, `rays`, `add` a sprite, `sparkles`, `vignette`, `draw`, `save`), used from `tools/make-art.py`. `save` writes `icon.png` and `production/qa/evidence/<id>/icon-preview.png`. |
+| `tools/icon-check.mjs` | The app icon check (`node tools/icon-check.mjs .`, contract 13). |
 
 ## What a game must do (the contract)
 
@@ -81,6 +83,12 @@ over) to show the wiring.
    game). Result in `production/qa/idle.json`. A failing idle check is a design fault: fix the game.
 8. **Art** in `assets/`; each ad-able sprite's file also in `adforge/sprites/`, at exactly its asset type's size (`tools/asset-types.json`; set `asset_type`, and `variant` / `part` when it has them, in `adforge/adforge-game.json`).
    Record every file in `assets/provenance.yaml`.
+13. **App icon:** `icon.png` at the project root, the picture the Game Hub shows for the game (its cards, the
+   library, its page; without one the hub shows the title's first letter). Drawn in `tools/make-art.py` with
+   `tools/icon_kit.py`: 1024 x 1024, opaque, full-bleed (the hub and phones round the corners), the game's hero
+   object big on a lit background in the game's palette, recognisable at 60 px, no letters or words. The kit's
+   `icon.png` is the Tap Demo's: `npm run check` (step `icon`) fails while a game still has it, and the studio's
+   ship step refuses a game without its own. Look at `production/qa/evidence/<id>/icon-preview.png`.
 
 ## Core files: do not change
 
@@ -102,4 +110,5 @@ npm run test:idle      # the idle check (after test:e2e wrote production/qa/bot-
 npm run check          # everything, one line per step
 npm run shots          # every screen + sheet.png
 node tools/adforge-check.mjs .   # the ad-able sprites
+node tools/icon-check.mjs .      # the app icon
 ```

@@ -39,8 +39,8 @@ on giving up `... failed --error "<why>"`.
    pop, clear, match or score on their own; no way to lose and no "nothing happens"), send the brief back
    to a NEW `game-designer` with exactly that problem; do not start step 2 until it is fixed (at most
    twice, then fix the design yourself in the brief and log it).
-2. **Foundation**, three agents: `gameplay-programmer` (rules job), `technical-artist` (art and
-   manifest), `ui-programmer` (style job). Give each the game folder, the brief and the card paths.
+2. **Foundation**, three agents: `gameplay-programmer` (rules job), `technical-artist` (art, the app
+   icon `icon.png` and the manifest), `ui-programmer` (style job). Give each the game folder, the brief and the card paths.
 3. **Screens**, two NEW agents (fresh context, not the ones from step 2): `gameplay-programmer` (play
    job: boot and play scenes, `session_seconds` in `data/config.json`) and `ui-programmer` (menus job:
    title, the how-to screen, game over, main.ts). Tell both the contract: scene keys `boot`, `title`,
@@ -48,7 +48,8 @@ on giving up `... failed --error "<why>"`.
    `play` through the kit's `playOrHowto` (the `howto` scene before the first round; its button named
    `play`, the title's `?` named `help`); `style.ts` exports are shared.
 4. **Checks:** `qa-tester`. Then YOU run `npm run check` in the game folder and look at
-   `production/qa/evidence/<id>/sheet.png` (one image). On the sheet check: the how-to screen (2-3 one-line
+   `production/qa/evidence/<id>/sheet.png` and `icon-preview.png` (two images). The icon: the game's own
+   hero in its palette, clear at the smallest size, no letters (the hub shows it on every card). On the sheet check: the how-to screen (2-3 one-line
    steps, each with a sprite picture, one big button); the pause overlay's Resume and Home are the SAME
    width and height (main / secondary colour) and its toggles, if any, one row of equal round buttons.
 5. **One fix round, only if needed:** one NEW agent per area with an exact list (file, what is wrong,
@@ -57,13 +58,13 @@ on giving up `... failed --error "<why>"`.
    `npm run check` fails** (the game scores or progresses with nobody playing): that is a design fault,
    fixed in the game (and the brief), never by weakening the bot or the check. If it still fails after
    the fix round, stop with `failed --error "idle check"`.
-6. **Ship:** `node .claude/scripts/ship-hub-game.mjs D:/games/games/<id> "<one-line description>" --color <primary hex from the card>`.
+6. **Ship:** (refused without the game's own `icon.png`; it becomes the hub icon) `node .claude/scripts/ship-hub-game.mjs D:/games/games/<id> "<one-line description>" --color <primary hex from the card>`.
 7. **Log:** `process/<id>-log.md`: step, minutes, what happened, what went wrong. Then mark done.
 
 ## Rules for you
 - Run commands with short output; prefer `npm run check` over separate commands.
 - `npm run check` and `npm run shots` take minutes: run each in the foreground in ONE Bash call with a long timeout
   (600000) and `| tail -40`. Never wait with sleep or polling loops, never kill processes.
-- Do not re-read files an agent wrote; trust its report and the checks, look only at `sheet.png`.
+- Do not re-read files an agent wrote; trust its report and the checks, look only at `sheet.png` and `icon-preview.png`.
 - If an agent stops at its turn limit, resume it with SendMessage ("continue: <what is left>").
 - Never change `src/kit/`, `playwright.config.ts` or `tools/` in a game; never install packages.

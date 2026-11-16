@@ -2,7 +2,7 @@
 // KIT. Every check a game must pass, in one command, with a short summary:
 //   type-check, unit tests, build (dist/ for the hub), single-file build, browser tests, the idle check
 //   (a round with no input must not score or progress by itself; compares with the score QA's bot wrote
-//   to production/qa/bot-score.json during the browser tests), AdForge check.
+//   to production/qa/bot-score.json during the browser tests), AdForge check, app icon check.
 // The full output of each step goes to production/qa/check.log; the screen gets one line per step
 // and, for a failed step, its last lines. Exit code 0 only when everything passed.
 //   npm run check            all steps
@@ -18,6 +18,7 @@ const STEPS = [
   ['e2e', 'npx playwright test --reporter=line --grep-invert @idle'],
   ['idle', 'npx playwright test --reporter=line --grep @idle'],
   ['adforge', 'node tools/adforge-check.mjs .'],
+  ['icon', 'node tools/icon-check.mjs .'],
 ];
 const only = process.argv[2];
 mkdirSync('production/qa', { recursive: true });
