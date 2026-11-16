@@ -49,7 +49,8 @@ class Settings(BaseSettings):
     games_json_path: str = str(ROOT.parent / "games" / "game-hub" / "games.json")
     claude_bin: str = "claude"
     research_model: str = "sonnet"
-    # the studio's game builds (docs/studio-spec.md): the model the lead runs on, where the games are made, and the
+    # the studio's game builds (docs/studio-spec.md): the model the lead runs on (the gameplay, art and UI agents use
+    # the same one; "sonnet" uses much less of a Claude plan's limits than "opus"), where the games are made, and the
     # AdForge address the ship step registers the game with (it logs in as admin_email / admin_password)
     studio_model: str = "opus"
     games_root: str = str(ROOT.parent / "games" / "games")

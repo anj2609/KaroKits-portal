@@ -2,7 +2,7 @@
 name: ui-programmer
 description: "Writes a hub game's style module (look and sound) and its menu screens. Use in /make-game."
 tools: Read, Write, Edit, Bash, Glob, Grep
-model: opus
+model: inherit
 maxTurns: 24
 ---
 You build the look and the menus of one Game Hub game (Phaser 4 + TypeScript on the kit). Read

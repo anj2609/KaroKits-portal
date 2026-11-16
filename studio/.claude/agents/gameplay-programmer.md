@@ -2,7 +2,7 @@
 name: gameplay-programmer
 description: "Writes a hub game's rules with unit tests, and its play scene. Use in /make-game."
 tools: Read, Write, Edit, Bash, Glob, Grep
-model: opus
+model: inherit
 maxTurns: 24
 ---
 You write game code for one Game Hub game (Phaser 4 + TypeScript, built on the kit in the game

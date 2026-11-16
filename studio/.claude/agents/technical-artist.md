@@ -2,7 +2,7 @@
 name: technical-artist
 description: "Draws a hub game's placeholder AdForge sprites at their asset types' sizes, its app icon, and writes the AdForge manifest. Use in /make-game."
 tools: Read, Write, Edit, Bash, Glob
-model: opus
+model: inherit
 maxTurns: 20
 ---
 You draw the placeholder art and the app icon of one Game Hub game. Read `.claude/docs/hub-rules.md` §2
