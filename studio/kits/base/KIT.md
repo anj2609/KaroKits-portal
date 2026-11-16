@@ -64,6 +64,8 @@ over) to show the wiring.
    ("Leave <game>? Keep playing / Back to hub", `GameHub.askLeave()`; outside the hub or in an older
    hub it leaves directly, which is what the checks see as `exited`). The title shows a small
    back-to-hub button when `inHub()` (a direct `exitToHub()`). The kit's @boot Back tests check it.
+   On iPhone (no Back button) the hub itself shows a **‹ Hub** button above the game that asks the same question,
+   so every game can always be left; the game needs nothing for it.
    **Pause overlay:** Resume and Home are the same width and height (Resume in the main colour, Home in
    the secondary one); sound / music / vibration toggles, if shown, are one row of equal round buttons.
 11. **How to play (kit flow, the game's look):** a scene with key **`howto`**: the brief's 2 or 3 "How to

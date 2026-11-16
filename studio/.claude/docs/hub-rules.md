@@ -16,6 +16,10 @@ pop-ups. Quality bar: a brand would be proud to be in it.
   - **home (title):** no handler; the kit asks with the hub's own dialog ("Leave <game>?" Keep playing /
     Back to hub, `GameHub.askLeave()`), the same in every game; outside the hub it leaves directly.
   The title also shows a small **back-to-hub** button (top left) when `inHub()`, calling `exitToHub()`.
+  **Leaving is always possible (hub-owned):** on Android the phone's Back button does it; an iPhone has no Back
+  button, so the hub draws its own **‹ Hub** button in the strip above every game (beside the camera), which asks
+  the same "Leave <game>?" question. A game never needs anything for this and never draws in that strip: the
+  canvas starts below it.
 - **Pause:** on the kit's `'hub-pause'` event the round pauses and shows the pause overlay; nothing
   is lost. The pause overlay has Resume and Home, **the same width and height** (Resume in the main
   colour, Home in the secondary colour); sound / music / vibration toggles, if shown, are **one row of
