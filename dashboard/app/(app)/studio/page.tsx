@@ -29,16 +29,23 @@ function Floor() {
   const [build, setBuild] = useState<Build | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [poll, setPoll] = useState(0); // bumped to restart the 3 s refresh after Resume
+  const [poll, setPoll] = useState(0); // bumped to reload at once after Resume or Stop
   const chosen = params.get("build") ?? list?.[0]?.id ?? null;
 
   useEffect(() => { api.get<Build[]>("/studio/builds").then(setList).catch(setError); }, []);
   useEffect(() => {
     if (!chosen) return;
     let alive = true, timer: ReturnType<typeof setTimeout> | undefined;
+    // Every 3 s while it runs, and every 15 s otherwise: a build resumed or stopped elsewhere (another tab, another
+    // person, Claude) shows here without a reload.
     const load = () => api.get<Build>(`/studio/builds/${chosen}`)
-      .then((b) => { if (!alive) return; setBuild(b); setError(null); if (b.running) timer = setTimeout(load, 3000); })
-      .catch((e) => { if (alive) setError(e); });
+      .then((b) => {
+        if (!alive) return;
+        setBuild(b); setError(null);
+        setList((l) => l?.map((x) => (x.id === b.id ? { ...x, status: b.status } : x)) ?? l);
+        timer = setTimeout(load, b.running ? 3000 : 15000);
+      })
+      .catch((e) => { if (alive) { setError(e); timer = setTimeout(load, 15000); } });
     load();
     return () => { alive = false; clearTimeout(timer); };
   }, [chosen, poll]);
@@ -49,15 +56,15 @@ function Floor() {
     if (!build || !confirm(`Stop building ${build.title}? The agents stop where they are.`)) return;
     setBusy(true);
     try { setBuild(await api.post<Build>(`/studio/builds/${build.id}/stop`)); toast("Stopped"); } catch (e) { toast((e as Error).message, "err"); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setPoll((n) => n + 1); }
   }
 
   async function resume() {
     if (!build) return;
     setBusy(true);
-    try { setBuild(await api.post<Build>(`/studio/builds/${build.id}/resume`)); toast("Resumed: the agents carry on"); setPoll((n) => n + 1); }
+    try { setBuild(await api.post<Build>(`/studio/builds/${build.id}/resume`)); toast("Resumed: the agents carry on"); }
     catch (e) { toast((e as Error).message, "err"); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setPoll((n) => n + 1); } // after an error too: it may already be running again
   }
 
   if (error && !build) return <div className="p-6"><ErrorNote error={error} /></div>;
