@@ -1,5 +1,5 @@
-"""Binary storage behind a small interface. Local disk works out of the box; an object-store backend
-(S3, GCS...) only has to implement the same four methods and be selected with STORAGE_BACKEND."""
+"""Binary storage behind a small interface: local disk (STORAGE_BACKEND=local) or an S3 bucket (STORAGE_BACKEND=s3).
+Another object store (GCS...) only has to implement the same four methods."""
 import re
 from pathlib import Path
 from typing import Protocol
@@ -58,6 +58,56 @@ class LocalStorage:
             path.unlink()
 
 
+class S3Storage:
+    """Images in an S3 bucket, under S3_PREFIX. The bucket stays private: AdForge reads the images and serves them at
+    /media like local ones. AWS access comes from the server itself (an EC2 instance role, or the usual AWS
+    environment variables), never from AdForge's settings."""
+
+    def __init__(self, bucket: str, prefix: str = "", region: str | None = None, client=None):
+        if client is None:
+            import boto3
+            client = boto3.client("s3", region_name=region or None)
+        self.client, self.bucket, self.prefix = client, bucket, prefix.strip("/")
+
+    def _key(self, key: str) -> str:
+        if not _KEY.match(key):
+            raise ApiError(404, "not_found", "File not found")
+        return f"{self.prefix}/{key}" if self.prefix else key
+
+    def save(self, key: str, data: bytes) -> None:
+        if not self.exists(key):  # content-addressed: same bytes, same object
+            ext = key.rsplit(".", 1)[-1]
+            self.client.put_object(Bucket=self.bucket, Key=self._key(key), Body=data,
+                                   ContentType=CONTENT_TYPES.get(ext, "application/octet-stream"))
+
+    def read(self, key: str) -> bytes:
+        try:
+            return self.client.get_object(Bucket=self.bucket, Key=self._key(key))["Body"].read()
+        except Exception as e:
+            if _missing(e):
+                raise ApiError(404, "not_found", "File not found")
+            raise
+
+    def exists(self, key: str) -> bool:
+        try:
+            self.client.head_object(Bucket=self.bucket, Key=self._key(key))
+            return True
+        except ApiError:
+            return False
+        except Exception as e:
+            if _missing(e):
+                return False
+            raise
+
+    def delete(self, key: str) -> None:
+        self.client.delete_object(Bucket=self.bucket, Key=self._key(key))
+
+
+def _missing(e: Exception) -> bool:
+    """botocore's ClientError for "no such object"; any other error (no access, network) is a real failure."""
+    return getattr(e, "response", {}).get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound")
+
+
 _storage: Storage | None = None
 
 
@@ -65,9 +115,14 @@ def get_storage() -> Storage:
     global _storage
     if _storage is None:
         s = get_settings()
-        if s.storage_backend != "local":
-            raise RuntimeError(f"Unknown STORAGE_BACKEND {s.storage_backend!r}. Only 'local' is built in; add a Storage implementation for others.")
-        _storage = LocalStorage(s.storage_path)
+        if s.storage_backend == "local":
+            _storage = LocalStorage(s.storage_path)
+        elif s.storage_backend == "s3":
+            if not s.s3_bucket:
+                raise RuntimeError("STORAGE_BACKEND=s3 needs S3_BUCKET")
+            _storage = S3Storage(s.s3_bucket, s.s3_prefix, s.s3_region)
+        else:
+            raise RuntimeError(f"Unknown STORAGE_BACKEND {s.storage_backend!r}: use 'local' or 's3'.")
     return _storage
 
 

@@ -23,6 +23,10 @@ class Settings(BaseSettings):
 
     storage_backend: str = "local"
     storage_path: str = str(ROOT / "storage")
+    # STORAGE_BACKEND=s3: the bucket, a folder inside it, and its region (AWS access comes from the server, not here)
+    s3_bucket: str = ""
+    s3_prefix: str = "adforge"
+    s3_region: str = ""
     public_base_url: str | None = None  # used in asset URLs; defaults to the request's own origin
     cors_origins: str = "http://localhost:3000"
 
