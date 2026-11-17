@@ -12,6 +12,9 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=(ROOT / ".env", ROOT / "backend" / ".env"), extra="ignore")
 
+    # "production" makes AdForge refuse to start with a test secret, the test admin password or no https address
+    # (production_problems below); anything else is a development setup on one computer.
+    environment: str = "development"
     database_url: str = "postgresql+psycopg://postgres@localhost:5432/adforge"
     secret_key: str = "change-me-in-production"
     jwt_ttl_minutes: int = 480
@@ -67,6 +70,24 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+_TEST_SECRETS = {"change-me-in-production", "change-me-to-a-long-random-string-of-32-plus-characters"}
+_TEST_PASSWORDS = {"adforge-admin", "change-me"}
+
+
+def production_problems(s: Settings) -> list[str]:
+    """Why these settings are not safe on the internet (empty when they are): a known or short secret key (anyone
+    could forge an admin login with it), the test admin password, and image addresses that are not https (phones
+    refuse plain http)."""
+    problems = []
+    if s.secret_key in _TEST_SECRETS or len(s.secret_key) < 32:
+        problems.append("SECRET_KEY is a test value or shorter than 32 characters")
+    if s.admin_password in _TEST_PASSWORDS or len(s.admin_password) < 12:
+        problems.append("ADMIN_PASSWORD is a test value or shorter than 12 characters")
+    if not (s.public_base_url or "").startswith("https://"):
+        problems.append("PUBLIC_BASE_URL is not the server's https:// address")
+    return problems
 
 
 def venv_python() -> Path:

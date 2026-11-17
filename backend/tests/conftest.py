@@ -8,6 +8,7 @@ from PIL import Image
 
 # Configure before the app is imported: the settings are read once.
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://postgres@localhost:5432/adforge_test")
+os.environ["ENVIRONMENT"] = "development"  # a local .env may say production
 os.environ["PUBLIC_BASE_URL"] = ""  # a local .env may set it; tests expect image URLs on the test server
 os.environ["STORAGE_PATH"] = tempfile.mkdtemp(prefix="adforge-test-storage-")
 os.environ["RATE_LIMIT_RUNTIME_PER_MIN"] = "0"

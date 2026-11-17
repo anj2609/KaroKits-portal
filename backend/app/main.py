@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from . import clock, errors
-from .config import get_settings
+from .config import get_settings, production_problems
 from .db import SessionLocal
 from .routers import analytics as analytics_router, applications, audit, auth, brands, campaigns, creatives, media, research, runtime, studio
 from .services import analytics
@@ -62,6 +62,9 @@ async def _prune_loop():
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    s = get_settings()
+    if s.environment == "production" and (problems := production_problems(s)):
+        raise RuntimeError("AdForge will not start in production: " + "; ".join(problems))
     with SessionLocal() as db:
         reconcile_all(db, clock.now())
     tasks = [asyncio.create_task(_reconcile_loop()), asyncio.create_task(_prune_loop())]
