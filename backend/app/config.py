@@ -1,4 +1,5 @@
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -95,9 +96,11 @@ def production_problems(s: Settings) -> list[str]:
 
 
 def venv_python() -> Path:
-    """The backend's own Python (its .venv, which has Pillow), on Windows or elsewhere."""
+    """The backend's own Python (its .venv, which has Pillow), on Windows or elsewhere; without a .venv (the studio
+    container, docker-compose.studio.yml), the Python running AdForge, which has the same packages."""
     venv = ROOT / "backend" / ".venv"
-    return venv / "Scripts" / "python.exe" if os.name == "nt" else venv / "bin" / "python"
+    py = venv / "Scripts" / "python.exe" if os.name == "nt" else venv / "bin" / "python"
+    return py if py.exists() else Path(sys.executable)
 
 
 def studio_env() -> dict[str, str]:

@@ -1,0 +1,19 @@
+# Adds Studio (Build game) and Find ideas to the backend: the image with Claude Code and the game tools
+# (Dockerfile.studio), this repository and the games repository mounted where AdForge expects them, and a volume
+# that keeps Claude Code's login.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.studio.yml   (in .env), GAMES_REPO=<the games repository>
+#   Sign Claude Code in once:  docker compose exec -it backend claude   then /login
+services:
+  backend:
+    build: { context: ., dockerfile: Dockerfile.studio }
+    image: adforge-studio
+    working_dir: /srv/adforge/backend
+    environment:
+      STUDIO_MODEL: ${STUDIO_MODEL:-sonnet}
+    volumes:
+      - ./:/srv/adforge
+      - ${GAMES_REPO:-../games}:/srv/games
+      - claude-home:/home/app
+
+volumes:
+  claude-home:

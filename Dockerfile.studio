@@ -1,0 +1,26 @@
+# AdForge's backend with everything Studio (Build game) and Find ideas run: Claude Code, Node 22, a headless Chromium
+# for the games' checks and screenshots, Flutter/Dart for the hub step, and Python with Pillow for the art.
+# The code is not copied in: docker-compose.studio.yml mounts this repository at /srv/adforge and the games
+# repository at /srv/games, so built games, research runs and code updates stay on the server's disk.
+FROM python:3.12-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/playwright PATH=/opt/flutter/bin:$PATH
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git unzip xz-utils zip gnupg \
+ && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+ && apt-get install -y --no-install-recommends nodejs \
+ && rm -rf /var/lib/apt/lists/*
+# The games' Playwright version (studio/kits/base/package.json) with its headless browser and the system libraries it needs
+RUN npx -y playwright@1.64.1 install --with-deps chromium-headless-shell \
+ && chmod -R a+rX /opt/playwright && rm -rf /var/lib/apt/lists/* /root/.npm
+RUN npm install -g @anthropic-ai/claude-code && rm -rf /root/.npm
+COPY backend/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+# Runs as uid 1000, the usual first user on the server, so files it writes in the mounted folders are that user's
+RUN useradd -m -u 1000 app && git clone --depth 1 -b 3.47.6 https://github.com/flutter/flutter.git /opt/flutter \
+ && chown -R app:app /opt/flutter
+USER app
+RUN flutter config --no-analytics >/dev/null && flutter --version >/dev/null && dart --disable-analytics
+WORKDIR /srv/adforge/backend
+EXPOSE 8000
+# Once per server: the Google Play collector's packages and the hub's Dart packages (the hub step needs both).
+CMD ["sh", "-c", "([ -d tools/gplay/node_modules ] || npm ci --prefix tools/gplay --no-audit --no-fund) && ([ -f /srv/games/game-hub/.dart_tool/package_config.json ] || (cd /srv/games/game-hub && flutter pub get)) && alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
