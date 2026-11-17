@@ -14,7 +14,7 @@ from ..errors import ApiError
 from ..models import Application
 from ..schemas import RuntimeConfig
 from ..security import runtime_app, runtime_limiter
-from ..services import analytics
+from ..services import analytics, hub
 from ..services.runtime import build_core, reconcile_application, render_payload
 from .deps import base_url
 
@@ -108,3 +108,10 @@ async def post_events(app_key: str, request: Request, db: Session = Depends(get_
 def get_poll(install: str = Query(..., min_length=1, max_length=64), db: Session = Depends(get_db)):
     """The hub's brand-lift question for this install, if any: `{"poll": id, "question", "options"}` or `{"poll": null}`."""
     return analytics.poll_for(db, install, clock.now())
+
+
+@router.get("/game-hub/games")
+def get_hub_games(request: Request, db: Session = Depends(get_db)):
+    """The games published to the Game Hub from AdForge: the hub shows them beside its own and downloads a game's zip
+    (`archive_url`, checked against `sha256`) the first time it is played. Public, like the hub's other calls."""
+    return hub.runtime_list(db, base_url(request))

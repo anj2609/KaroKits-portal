@@ -558,3 +558,28 @@ class StudioBuild(Base):
     pid: Mapped[int | None] = mapped_column(Integer, nullable=True)
     __table_args__ = (CheckConstraint("status in ('queued','building','done','failed','stopped')", name="ck_studio_build_status"),
                       Index("ix_studio_builds_started", "started_at"))
+
+
+class HubGame(Base, Stamped):
+    """A game published to the Game Hub from AdForge: the hub lists it and downloads its zip the first time it is
+    played, so a new game (or a new build of one) reaches players without a store release. One row per game; publishing
+    again replaces the package. The zip and icon are stored like images (storage keys `hub/<sha256>.zip|png`)."""
+    __tablename__ = "hub_games"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    application_id: Mapped[str] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), unique=True)
+    app_key: Mapped[str] = mapped_column(String(64), unique=True)  # the hub game id is the AdForge application ID
+    title: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text, default="")
+    version: Mapped[str] = mapped_column(String(64))  # the packaged build's content hash (tool/sync_games.dart)
+    entry: Mapped[str] = mapped_column(String(200), default="index.html")
+    port: Mapped[int] = mapped_column(Integer)  # the game's fixed web origin in the hub; never changes once shipped
+    orientation: Mapped[str] = mapped_column(String(12), default="portrait")
+    color: Mapped[str] = mapped_column(String(9), default="#7C4DFF")
+    package_key: Mapped[str] = mapped_column(String(80))
+    package_sha256: Mapped[str] = mapped_column(String(64))
+    package_bytes: Mapped[int] = mapped_column(Integer)
+    icon_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    published: Mapped[bool] = mapped_column(Boolean, default=True)
+    published_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    published_by: Mapped[str] = mapped_column(String(254), default="")
+    __table_args__ = (CheckConstraint("orientation in ('portrait','landscape','any')", name="ck_hub_game_orientation"),)

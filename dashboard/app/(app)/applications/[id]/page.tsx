@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { useLoad } from "@/lib/hooks";
 import type { Application } from "@/lib/types";
 import { Button, ErrorNote, Field, Input, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
+import HubPanel from "@/components/HubPanel";
 import ScanPanel from "@/components/ScanPanel";
 
 /** Deleting an app: say plainly what goes and what stays, and make the admin type the app's ID first. */
@@ -64,6 +65,7 @@ export default function ApplicationDetail() {
             : <Button variant="primary" onClick={() => setAds(true)}>Turn ads back on</Button>)}
           <Link href={`/applications/${a.id}/workspace`}><Button variant="primary">Put ads on pictures<ArrowRight size={16} /></Button></Link></>} />
       {!a.ads_enabled && <div className="mb-4 rounded-lg bg-bad-soft px-4 py-2.5 text-sm text-bad"><b>All ads are stopped.</b> The app shows its own pictures only. Your ads are kept for when you turn them back on.</div>}
+      <HubPanel app={a} />
       <ScanPanel app={a} onSlots={() => app.reload()} />
       {can("admin") && <div className="mt-10 text-right">
         <Button size="sm" variant="ghost" className="text-bad" onClick={() => setDeleting(true)}><Trash2 size={14} />Delete this app</Button></div>}

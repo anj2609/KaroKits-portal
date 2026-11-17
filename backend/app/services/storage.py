@@ -7,8 +7,9 @@ from typing import Protocol
 from ..config import get_settings
 from ..errors import ApiError
 
-_KEY = re.compile(r"^(creatives|fallbacks)/[a-f0-9]{64}(\.thumb)?\.(png|jpeg|webp)$")
-CONTENT_TYPES = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
+# images, and the Game Hub packages published from AdForge (a game's zip and its icon)
+_KEY = re.compile(r"^((creatives|fallbacks)/[a-f0-9]{64}(\.thumb)?\.(png|jpeg|webp)|hub/[a-f0-9]{64}\.(zip|png))$")
+CONTENT_TYPES = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp", "zip": "application/zip"}
 
 
 class Storage(Protocol):
