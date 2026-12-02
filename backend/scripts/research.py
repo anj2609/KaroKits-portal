@@ -72,7 +72,7 @@ def cmd_pairs(a) -> int:
             print(f"error: {e}")
             return 1
         print(f"run {r['run'].id}: {r['passing']} of {r['ideas']} ideas pass the checks so far; {r['pairs']} pairs to judge")
-        for i, bad in list(r["failing"].items())[:5]:
+        for i, bad in r["failing"].items():  # all of them: the improve fix pass needs every failing revision
             print(f"  - idea {i}: " + "; ".join(f"{k}: {v}" for k, v in bad.items())[:300])
         if r["old_judgements"]:
             print("an older judgements.json was moved to judgements.previous.json (its pairs are gone)")
