@@ -14,7 +14,7 @@ import { OwnIdeaModal } from "@/components/ideas/OwnIdeaModal";
 import { RunPanel, runBadge } from "@/components/ideas/RunPanel";
 import { Picker } from "@/components/Picker";
 import { LAYOUTS, floorSvg, type Room } from "@/components/studio/floor";
-import { checkLabel, failedChecks, fields, isRunning, rows, type Idea, type Run } from "@/lib/ideas";
+import { MIN_SHOWN, checkLabel, failedChecks, fields, fmtScore, isRunning, isShown, rows, type Idea, type Run } from "@/lib/ideas";
 
 const STEP_OF = ["collecting", "mechanics", "ideas", "scoring"];
 /** The room a status belongs to: improving the top ideas happens in the Checks room, between two scorings. */
@@ -64,7 +64,7 @@ function IdeaRow({ idea, onOpen, showFails }: { idea: Idea; onOpen: (i: Idea) =>
               {fails.map(([k, c]) => <span key={k} className="block text-xs"><span className="font-medium text-bad">{checkLabel(k)}:</span> <span className="text-muted">{c.reason || "failed"}</span></span>)}
             </span>)}
         </span>
-        {idea.score != null && <span className="text-right"><span className="block font-semibold tabular-nums">{Math.round(idea.score)}</span><span className="text-xs text-muted">/ 100</span></span>}
+        {idea.score != null && <span className="text-right"><span className="block font-semibold tabular-nums">{fmtScore(idea.score)}</span><span className="text-xs text-muted">/ 100</span></span>}
       </button>
     </li>
   );
@@ -93,7 +93,7 @@ function TopCard({ idea, onOpen }: { idea: Idea; onOpen: (i: Idea) => void }) {
       className={cx("flex flex-col rounded-xl border bg-surface p-4 text-left transition hover:border-brand/70", first ? "border-brand" : "border-line")}>
       <span className="flex items-center justify-between">
         <span className={cx("grid h-6 w-6 place-items-center rounded-full text-[13px] font-extrabold", first ? "bg-[#e2b84e] text-[#14161b]" : "bg-[#3a3e46]")}>{idea.rank}</span>
-        {idea.score != null && <span className="text-[22px] font-extrabold tabular-nums">{Math.round(idea.score)}<span className="text-[11px] font-medium text-muted"> / 100</span></span>}
+        {idea.score != null && <span className="text-[22px] font-extrabold tabular-nums">{fmtScore(idea.score)}<span className="text-[11px] font-medium text-muted"> / 100</span></span>}
       </span>
       <span className="mt-2.5 text-base font-bold">{f.title}</span>
       {f.pitch && <span className="mt-1 line-clamp-3 text-[12.5px] leading-snug text-muted">{f.pitch}</span>}
@@ -164,13 +164,13 @@ export default function IdeasPage() {
 
   const ideas = current?.ideas ?? [];
   const groups = useMemo(() => {
-    const top = ideas.filter((i) => i.rank != null).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
-    const passing = ideas.filter((i) => i.rank == null && i.passed !== false).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-    const failing = ideas.filter((i) => i.rank == null && i.passed === false);
-    return { top, passing, failing };
+    const top = ideas.filter((i) => i.rank != null && isShown(i)).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+    const passing = ideas.filter((i) => i.rank == null && i.passed !== false && isShown(i)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const failing = ideas.filter((i) => i.rank == null && i.passed === false && isShown(i));
+    return { top, passing, failing, hidden: ideas.filter((i) => !isShown(i)).length };
   }, [ideas]);
-  const pickedList = rows<Idea>(pickedIdeas.data);
-  const ownList = rows<Idea>(ownIdeas.data);
+  const pickedList = rows<Idea>(pickedIdeas.data).filter(isShown);
+  const ownList = rows<Idea>(ownIdeas.data).filter(isShown);
   const svg = useMemo(() => floorSvg(labRooms(current), "THE IDEA LAB", "lab"), [current]);
   const L = LAYOUTS.lab;
 
@@ -206,10 +206,13 @@ export default function IdeasPage() {
           <div className="rounded-xl border border-dashed border-line px-6 py-6 text-center text-sm text-muted">
             {!runList.length ? (admin ? "No research yet. Press Find ideas to read today's market and get the 5 best ideas for the studio." : "No research yet.")
               : isRunning(current) ? "The top 5 come out here once the run is scored."
-                : current?.status === "failed" ? "This run stopped before it had ideas." : ideas.length ? "No idea passed every check in this run." : "This run has no ideas."}
+                : current?.status === "failed" ? "This run stopped before it had ideas."
+                  : ideas.length ? `No idea in this run reached ${MIN_SHOWN}. ${groups.hidden} under ${MIN_SHOWN} are hidden.` : "This run has no ideas."}
           </div>)}
 
         <div className="mt-3 flex flex-col">
+          {current && groups.hidden > 0 && groups.top.length > 0 && <p className="mb-2 text-xs text-muted">
+            Only ideas scoring {MIN_SHOWN} or more are shown; {groups.hidden} under {MIN_SHOWN} are hidden.</p>}
           {current && <>
             <Fold label={`${groups.passing.length} more that passed`} open={fold === "passing"} onToggle={() => toggle("passing")}>
               <List ideas={groups.passing} onOpen={setOpen} empty="No other idea passed." /></Fold>

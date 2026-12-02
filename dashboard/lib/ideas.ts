@@ -32,6 +32,13 @@ export type Idea = {
   self_scores?: { hook?: number; feel?: number; depth?: number; reasons?: string | Record<string, string> };
 };
 
+/** Only ideas that score at least this are shown anywhere in Ideas (the studio builds nothing under it); the rest
+ * stay stored and are only counted. */
+export const MIN_SHOWN = 90;
+export const isShown = (i: Idea) => (i.score ?? 0) >= MIN_SHOWN;
+/** A score as people compare it with the bar: one decimal, never rounded up to it (89.8 stays 89.8). */
+export const fmtScore = (n: number) => (Math.floor(n * 10) / 10).toFixed(1);
+
 /** A list endpoint may answer with an array or a page ({items}). */
 export const rows = <T,>(r: any): T[] => (Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : []);
 

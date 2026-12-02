@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { HoverCard } from "@/components/HoverCard";
 import { Badge, Button, Card, Chip, cx, useToast } from "@/components/ui";
-import { CHECKS, checkLabel, fields, partInfo, parts, sourceName, type Complaint, type Idea, type Part } from "@/lib/ideas";
+import { CHECKS, checkLabel, fields, fmtScore, partInfo, parts, sourceName, type Complaint, type Idea, type Part } from "@/lib/ideas";
 
 const PART_COLORS = ["bg-brand", "bg-info", "bg-ok", "bg-warn", "bg-brand/60", "bg-info/60", "bg-ok/60", "bg-warn/60"];
 
@@ -112,7 +112,7 @@ export function IdeaCard({ idea, onChanged, compact }: { idea: Idea; onChanged: 
           <div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-semibold tracking-tight">{f.title}</h3>{badge && <Badge status={badge.status} label={badge.label} />}</div>
           {f.pitch && <p className="mt-1 text-sm text-muted">{f.pitch}</p>}
         </div>
-        {idea.score != null && <div className="text-right"><div className="text-3xl font-semibold tabular-nums tracking-tight">{Math.round(idea.score)}</div><div className="text-xs text-muted">out of 100</div></div>}
+        {idea.score != null && <div className="text-right"><div className="text-3xl font-semibold tabular-nums tracking-tight">{fmtScore(idea.score)}</div><div className="text-xs text-muted">out of 100</div></div>}
       </div>
 
       <div className="mt-4"><ScoreBar idea={idea} /></div>

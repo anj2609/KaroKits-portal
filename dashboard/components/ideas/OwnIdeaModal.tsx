@@ -7,7 +7,7 @@ import type { Kind } from "@/lib/brands";
 import { useLoad } from "@/lib/hooks";
 import { Button, ErrorNote, Field, Input, Modal, Select, Spinner, Textarea, cx } from "@/components/ui";
 import { Checks, ScoreBar } from "@/components/ideas/IdeaCard";
-import { fields, rows, type Idea } from "@/lib/ideas";
+import { MIN_SHOWN, fields, fmtScore, rows, type Idea } from "@/lib/ideas";
 
 const EMPTY = { title: "", pitch: "", fun: "", replay: "", idle: "", core_verb: "", twist: "", theme: "", player_action: "", run_ends: "", session_seconds: 60, mode: "levels", look: "", themes: "", build_effort: "medium" };
 
@@ -44,7 +44,7 @@ export function OwnIdeaModal({ onClose, onSaved }: { onClose: () => void; onSave
       <Modal title="Your idea is saved" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
         <div className="space-y-4">
           <div><div className="font-semibold">{r.title}</div>{r.pitch && <div className="text-sm text-muted">{r.pitch}</div>}</div>
-          {result.score != null && <div className="text-sm">Score <span className="font-semibold tabular-nums">{Math.round(result.score)}</span> / 100</div>}
+          {result.score != null && <div className="text-sm">Score <span className="font-semibold tabular-nums">{fmtScore(result.score)}</span> / 100{result.score < MIN_SHOWN ? ` (under ${MIN_SHOWN}: it will not be shown in Ideas)` : ""}</div>}
           <ScoreBar idea={result} />
           <div><div className="mb-1.5 text-sm font-medium">{failed ? `${failed} check${failed === 1 ? "" : "s"} failed (hover for why)` : "Every check passed"}</div><Checks idea={result} /></div>
           <p className="text-xs text-muted">The evidence check is skipped for your own ideas. It is listed under "Your ideas".</p>
