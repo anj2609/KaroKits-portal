@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import app  # noqa: E402,F401  (the Windows database-driver workaround runs first)
 from app.db import SessionLocal  # noqa: E402
-from app.services.research import mechanics as mech, runs, shots  # noqa: E402
+from app.services.research import improve, mechanics as mech, runs, shots  # noqa: E402
 
 
 def _out():
@@ -130,6 +130,36 @@ def cmd_finish(a) -> int:
         return 0
 
 
+def cmd_improve(a) -> int:
+    with SessionLocal() as db:
+        try:
+            r = runs.improve_brief(db, a.run)
+        except runs.RunError as e:
+            print(f"error: {e}")
+            return 1
+        if not r["ideas"]:
+            print(f"run {a.run}: nothing to improve (every top idea that passed scores {improve.GOAL:g} or more, or none passed)")
+            return 0
+        print(f"run {a.run}: {len(r['ideas'])} top ideas under {improve.GOAL:g} to improve; {len(r['room'])} rising mechanics with room")
+        for t in r["ideas"]:
+            print(f"  - idea {t['index']}: {t['title']} ({t['score']:g})")
+        print(f"brief {r['path']}")
+        return 0
+
+
+def cmd_revise(a) -> int:
+    with SessionLocal() as db:
+        try:
+            r = runs.revise(db, a.run)
+        except runs.RunError as e:
+            print(f"error: {e}")
+            return 1
+        print(f"run {a.run}: {r['added']} revised ideas added beside their originals")
+        for s in r["skipped"][:5]:
+            print(f"  - skipped: {s}")
+        return 0
+
+
 def main(argv=None) -> int:
     _out()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -149,6 +179,12 @@ def main(argv=None) -> int:
     s = sub.add_parser("shots")
     s.add_argument("run")
     s.set_defaults(fn=cmd_shots)
+    s = sub.add_parser("improve")
+    s.add_argument("run")
+    s.set_defaults(fn=cmd_improve)
+    s = sub.add_parser("revise")
+    s.add_argument("run")
+    s.set_defaults(fn=cmd_revise)
     s = sub.add_parser("finish")
     s.add_argument("run")
     s.set_defaults(fn=cmd_finish)

@@ -16,10 +16,10 @@ from ...config import get_settings
 from ...models import GameIdea, ResearchChartRank, ResearchRun
 from .. import kinds as kinds_svc
 from . import brief as brief_svc, checks as chk, cited_reviews, collectors, context as ctx_svc, jobs, mechanics as mech_svc, pairwise, \
-    scoring, signals as sig, similar
+    improve, scoring, signals as sig, similar
 
-ACTIVE = ("queued", "collecting", "mechanics", "ideas", "scoring")
-STEPS = ("collecting", "mechanics", "ideas", "scoring", "done", "failed")
+ACTIVE = ("queued", "collecting", "mechanics", "ideas", "scoring", "improving")
+STEPS = ("collecting", "mechanics", "ideas", "scoring", "improving", "done", "failed")
 STALE = timedelta(hours=3)  # a run started from a terminal (no process of ours) with no progress for this long is over
 CHART_KINDS = ("free", "grossing")
 PAIR_EXEMPT = ("distinct", "family_cap")  # decided from the scores, so not known when the pairs are made
@@ -234,6 +234,27 @@ def _load(folder: Path, fail) -> tuple[dict, list[dict], list, dict[str, dict], 
     return sdata, signals, ideas, mechanics, report, merr
 
 
+# ---------- improve: a second, honest round for the top ideas under the goal (improve.py) ----------
+def improve_brief(db: Session, run_id: str) -> dict:
+    run = get(db, run_id)
+    folder = Path(run.folder)
+
+    def fail(msg: str):
+        raise RunError(f"improve: {msg}")
+    _, signals, ideas, mechanics, _, _ = _load(folder, fail)
+    return {"run": run, **improve.brief(db, run.id, folder, ideas, mechanics, signals, catalogue(db))}
+
+
+def revise(db: Session, run_id: str) -> dict:
+    run = get(db, run_id)
+    folder = Path(run.folder)
+
+    def fail(msg: str):
+        raise RunError(f"revise: {msg}")
+    _, _, ideas, _, _, _ = _load(folder, fail)
+    return {"run": run, **improve.add(folder, ideas)}
+
+
 # ---------- pairs: what the agent compares ----------
 def pairs(db: Session, run_id: str) -> dict:
     """pairs.json: pairs among the ideas that pass every check (those decided from the scores aside), each in about 6
@@ -342,6 +363,16 @@ def evaluate(ideas: list, *, signals: list[dict], mechanics: dict[str, dict], ki
     scores = [r["score"] for r in rows] + [o[1] for o in others or []]
     for r, d in zip(rows, chk.distinct(pool, scores)):
         r["checks"]["distinct"] = d
+    # an idea and its revision (improve.py) never both stay, however much the revision changed: the lower one fails
+    by_title = {str(r["idea"].get("title") or ""): r for r in rows}
+    for r in rows:
+        base = by_title.get(str(r["idea"].get("revised_from") or ""))
+        if base is None or base is r:
+            continue
+        lower, higher = (r, base) if r["score"] < base["score"] else (base, r)
+        word = "its revision" if higher is r else "the original"
+        lower["checks"]["distinct"] = {"ok": False, "reason": f"{word} {str(higher['idea'].get('title'))!r} scored higher "
+                                                              f"({higher['score']:.0f} vs {lower['score']:.0f})"}
     if own:
         for r in rows:
             r["checks"]["family_cap"] = {"ok": True, "reason": "own idea: not limited"}

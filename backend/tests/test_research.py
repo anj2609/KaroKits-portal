@@ -1059,3 +1059,43 @@ def test_shots_take_portrait_screenshots_of_each_mechanics_best_games(tmp_path):
     assert saved == ["apple-222-1.jpg", "play-com.sand-1.jpg", "play-com.sand-2.jpg"]
     assert max(Image.open(tmp_path / "shots" / "m1" / "play-com.sand-1.jpg").size) <= shots.MAX_SIDE
     assert "Sand Blocks" in (tmp_path / "shots" / "index.md").read_text(encoding="utf-8")
+
+
+def test_improve_adds_revisions_beside_the_originals(tmp_path):
+    from app.services.research import improve
+    ideas = [idea(title="Fizz Party"), idea(title="Other One")]
+    (tmp_path / "ideas.json").write_text(json.dumps({"ideas": ideas}))
+    (tmp_path / "revisions.json").write_text(json.dumps({"revisions": [
+        {"from": 0, "what_changed": "five play pieces, low build effort", "idea": idea(title="Fizz Party Plus", build_effort="low")},
+        {"from": 9, "idea": idea(title="Nowhere")},  # no such idea: skipped
+    ]}))
+    r = improve.add(tmp_path, ideas)
+    assert r["added"] == 1 and len(r["skipped"]) == 1
+    saved = json.loads((tmp_path / "ideas.json").read_text())["ideas"]
+    assert [i["title"] for i in saved] == ["Fizz Party", "Other One", "Fizz Party Plus"]
+    assert saved[2]["revised_from"] == "Fizz Party" and "five play pieces" in saved[2]["revision_note"]
+    assert json.loads((tmp_path / "ideas.original.json").read_text())["ideas"][0]["title"] == "Fizz Party"
+    again = improve.add(tmp_path, saved)  # running it twice adds nothing twice
+    assert again["added"] == 0
+
+
+def test_improve_lists_mechanics_with_room():
+    from app.services.research import improve
+    crowded = [_chart(f"s{i}", "chart_young", stage="young", rising=True, text="sort the shelves") for i in range(30)]
+    roomy = [_chart(f"p{i}", "chart_young", stage="young", rising=True, spread=6, text="pour sand into bottles") for i in range(2)]
+    other = [_chart(f"o{i}", "chart_new", stage="new", text="race cars") for i in range(200)]
+    sigs = crowded + roomy + other
+    m_ = {"m1": {"id": "m1", "verb": "sort", "seen_in": [s["id"] for s in crowded]},
+          "m2": {"id": "m2", "verb": "pour", "seen_in": [s["id"] for s in roomy]}}
+    rooms = improve.room(m_, sctx(m_, sigs))
+    assert [r["mechanic_id"] for r in rooms] == ["m2"]  # 30 of 232 sorters is crowded; 2 pourers is room
+
+
+def test_an_idea_and_its_revision_never_both_stay():
+    better = idea(title="Fizz Party Plus", revised_from="Fizz Party", build_effort="low", core_verb="pour",
+                  pitch="Pour fizzy sand into party bottles before the fizz overflows the counter.")
+    worse = idea(title="Fizz Party", build_effort="high")
+    rows = runs.evaluate([worse, better], signals=SIGNALS, mechanics=MECHANICS, kinds=KINDS, our_games=[])
+    assert rows[1]["score"] > rows[0]["score"]
+    assert rows[0]["checks"]["distinct"]["ok"] is False and "its revision 'Fizz Party Plus'" in rows[0]["checks"]["distinct"]["reason"]
+    assert rows[1]["checks"]["distinct"]["ok"] is True

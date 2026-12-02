@@ -28,6 +28,7 @@ export type Idea = {
   pitch?: string; fun?: string; replay?: string; idle?: string; mechanic_id?: string; core_verb?: string; twist?: string; theme?: string; player_action?: string;
   run_ends?: string; mode?: string; session_seconds?: number; look?: string; themes?: string[];
   ad_objects?: AdObject[]; new_objects?: NewObject[]; known_game_note?: string | null; why_now?: Evidence[]; similar_games?: Similar[]; build_effort?: string;
+  revised_from?: string | null; revision_note?: string | null;
   self_scores?: { hook?: number; feel?: number; depth?: number; reasons?: string | Record<string, string> };
 };
 
@@ -42,10 +43,10 @@ export function fields(i: Idea): Idea {
   return out as Idea;
 }
 
-export const RUNNING = ["queued", "collecting", "mechanics", "ideas", "scoring"];
+export const RUNNING = ["queued", "collecting", "mechanics", "ideas", "scoring", "improving"];
 export const isRunning = (r?: Run | null) => !!r && RUNNING.includes(r.status);
 export const STEPS = [
-  ["collecting", "Collecting"], ["mechanics", "Mechanics"], ["ideas", "Ideas"], ["scoring", "Scoring"], ["done", "Done"],
+  ["collecting", "Collecting"], ["mechanics", "Mechanics"], ["ideas", "Ideas"], ["scoring", "Scoring"], ["improving", "Improving"], ["done", "Done"],
 ] as const;
 
 export const SOURCE_NAMES: Record<string, string> = {

@@ -163,6 +163,14 @@ score with no input plays itself and is dropped (and fails the `idle` check).
 `a`/`b` are indexes into ideas.json; `finish` uses the judgements only when the titles still match (a new ideas.json
 needs `pairs` again; `pairs` moves an older judgements.json to judgements.previous.json).
 
+### 6c. Improve (one round, after the first `finish`)
+`research.py improve` writes `improve.md`: each top idea that passed but scores under 90 (at most 5), every score part
+it lost with the score's own note and what would honestly win it back, and the run's rising mechanics whose family
+still has room. The agent (Job 4) writes `revisions.json` `{"revisions": [{"from": i, "what_changed", "idea": {...}}]}`;
+`research.py revise` appends the revisions to `ideas.json` beside the originals (`revised_from`, `revision_note`;
+`ideas.original.json` keeps the first version). Then pairs, judging and `finish` again over all of them: the same
+checks and score, and `distinct` keeps the better of an idea and its revision. Nothing is adjusted by hand.
+
 ## 7. Checks (code, in `finish`); a failing idea is kept with its reasons, never silently dropped
 | check | rule |
 |---|---|

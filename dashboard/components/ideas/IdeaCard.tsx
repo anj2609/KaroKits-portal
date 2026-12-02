@@ -139,6 +139,7 @@ export function IdeaCard({ idea, onChanged, compact }: { idea: Idea; onChanged: 
         {f.themes?.length ? <Row label="Themes">{f.themes.join(", ")}</Row> : null}
       </div>
 
+      {f.revised_from && <p className="mt-4 rounded-lg bg-brand-soft/60 px-3 py-2 text-sm"><span className="font-medium">Revised from {f.revised_from}:</span> {f.revision_note || "improved in the second round"}</p>}
       {f.known_game_note && <p className="mt-4 rounded-lg bg-subtle px-3 py-2 text-sm"><span className="font-medium">Note:</span> {f.known_game_note}</p>}
 
       {f.ad_objects?.length || f.new_objects?.length ? (

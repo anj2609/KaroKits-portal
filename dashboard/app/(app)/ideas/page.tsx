@@ -17,6 +17,8 @@ import { LAYOUTS, floorSvg, type Room } from "@/components/studio/floor";
 import { checkLabel, failedChecks, fields, isRunning, rows, type Idea, type Run } from "@/lib/ideas";
 
 const STEP_OF = ["collecting", "mechanics", "ideas", "scoring"];
+/** The room a status belongs to: improving the top ideas happens in the Checks room, between two scorings. */
+const roomOf = (s?: string | null) => (s === "improving" ? 3 : STEP_OF.indexOf(s ?? ""));
 const n = (v: unknown) => (typeof v === "number" ? v.toLocaleString("en-US") : null);
 
 /** The five rooms of a run, from its status, step and counts (no run: all waiting). */
@@ -28,13 +30,13 @@ function labRooms(run: Run | null): Room[] {
   const nTop = (c.top as number) ?? ideas.filter((i) => i.rank != null).length;
   const okSources = (run?.sources ?? []).filter((s) => s.ok).length;
   const st = run?.status;
-  const at = !run || st === "queued" ? -1 : st === "done" ? 5 : st === "failed" ? Math.max(0, STEP_OF.indexOf(run.step ?? "")) : STEP_OF.indexOf(st ?? "");
+  const at = !run || st === "queued" ? -1 : st === "done" ? 5 : st === "failed" ? Math.max(0, roomOf(run.step)) : roomOf(st);
   const state = (i: number): Room["state"] => (i < at ? "done" : i === at ? (st === "failed" ? "failed" : "working") : "waiting");
   const def: [string, string, string, string][] = [
     ["collect", "Collect", "collecting signals", n(c.signals) ? `${n(c.signals)} signals · ${okSources} sources` : "signals collected"],
     ["mechanics", "Mechanics", "reading the signals", n(c.mechanics) ? `${n(c.mechanics)} mechanics found` : "mechanics found"],
     ["ideas", "Ideas", "writing ideas", nIdeas ? `${n(nIdeas)} ideas written` : "ideas written"],
-    ["checks", "Checks", "checking and scoring", nIdeas != null && nPassed != null ? `${n(nPassed)} of ${n(nIdeas)} passed` : "checked"],
+    ["checks", "Checks", st === "improving" ? "improving the top ideas" : "checking and scoring", nIdeas != null && nPassed != null ? `${n(nPassed)} of ${n(nIdeas)} passed` : "checked"],
   ];
   const rooms: Room[] = def.map(([key, name, working, done], i) => {
     const s = state(i);
