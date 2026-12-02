@@ -97,5 +97,8 @@ the original and the revision is kept.
   "with room" list, with its `mechanic_id`), never just the theme or the name.
 - Every rule from Job 2 still holds (checks, `idle`, one thumb, 30-120 s, why_now quotes copied exactly from brief
   lines, no famous game's name or art). Give the revision a new title. Never cite a signal that is not in the brief.
+- **Job 4 fix** (when told some revisions failed checks): rewrite only those, fixing exactly the reasons given (an
+  object that duplicates a catalogue kind uses that kind's key; a quote must name the idea's action, theme or objects),
+  keeping the same `from`. The new entry replaces the earlier revision.
 
 Reply in 3 lines: what you wrote (mechanics count + top 3, ideas count, or pairs judged), and anything you could not ground.

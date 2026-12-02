@@ -363,16 +363,24 @@ def evaluate(ideas: list, *, signals: list[dict], mechanics: dict[str, dict], ki
     scores = [r["score"] for r in rows] + [o[1] for o in others or []]
     for r, d in zip(rows, chk.distinct(pool, scores)):
         r["checks"]["distinct"] = d
-    # an idea and its revision (improve.py) never both stay, however much the revision changed: the lower one fails
+    # an idea and its revision (improve.py) never both stay, however much the revision changed: the lower one fails,
+    # unless the higher one fails another check (then it would remove the only version that can be kept)
     by_title = {str(r["idea"].get("title") or ""): r for r in rows}
+    ok_else = lambda x: all(v["ok"] for k, v in x["checks"].items() if k not in ("distinct", "family_cap"))  # noqa: E731
     for r in rows:
         base = by_title.get(str(r["idea"].get("revised_from") or ""))
         if base is None or base is r:
             continue
         lower, higher = (r, base) if r["score"] < base["score"] else (base, r)
+        if not ok_else(higher) and ok_else(lower):
+            lower, higher = higher, lower
         word = "its revision" if higher is r else "the original"
-        lower["checks"]["distinct"] = {"ok": False, "reason": f"{word} {str(higher['idea'].get('title'))!r} scored higher "
-                                                              f"({higher['score']:.0f} vs {lower['score']:.0f})"}
+        why = ("is kept: this version fails another check" if lower["score"] > higher["score"]
+               else f"scored higher ({higher['score']:.0f} vs {lower['score']:.0f})")
+        lower["checks"]["distinct"] = {"ok": False, "reason": f"{word} {str(higher['idea'].get('title'))!r} {why}"}
+        d = higher["checks"].get("distinct") or {}
+        if not d.get("ok") and str(lower["idea"].get("title") or "") in str(d.get("reason") or ""):
+            higher["checks"]["distinct"] = {"ok": True, "reason": f"kept over {str(lower['idea'].get('title'))!r}, its other version"}
     if own:
         for r in rows:
             r["checks"]["family_cap"] = {"ok": True, "reason": "own idea: not limited"}

@@ -5,7 +5,9 @@ revised by the agent to win back the points they lost, then judged and scored wi
 note and what would honestly earn them back, plus the run's rising mechanics that still have room in the charts.
 `add` puts the agent's revisions.json into ideas.json BESIDE the originals (each marked `revised_from`), so the pairs,
 the judging, the checks and the score treat them like any idea; the `distinct` check then keeps whichever of an idea
-and its revision scores higher. Nothing is scored by hand and a revision that is not better simply loses."""
+and its revision scores higher (never removing an original whose revision fails another check). A later revision of
+the same idea (the one fix pass) replaces the earlier one. Nothing is scored by hand and a revision that is not
+better simply loses."""
 import json
 from pathlib import Path
 
@@ -94,7 +96,6 @@ def add(folder: Path, ideas: list) -> dict:
     original = folder / "ideas.original.json"
     if not original.exists():
         original.write_text(json.dumps({"ideas": ideas}, ensure_ascii=False, indent=1), encoding="utf-8")
-    have = {(str(i.get("revised_from") or ""), str(i.get("title") or "")) for i in ideas if isinstance(i, dict)}
     added, skipped = 0, []
     for r in revs if isinstance(revs, list) else []:
         src = r.get("from") if isinstance(r, dict) else None
@@ -103,11 +104,11 @@ def add(folder: Path, ideas: list) -> dict:
             skipped.append(f"revision {r!r:.80}: needs from (an idea index) and a full idea with a title")
             continue
         base = str(ideas[src].get("title") or "")
-        key = (base, str(new["title"]))
-        if key in have:
-            skipped.append(f"{new['title']}: already added")
+        if ideas[src].get("revised_from"):
+            skipped.append(f"{new['title']}: idea {src} is itself a revision; revise the original")
             continue
-        have.add(key)
+        # a corrected revision (the fix pass) replaces the earlier revision of the same idea
+        ideas[:] = [i for i in ideas if not (isinstance(i, dict) and i.get("revised_from") == base)]
         ideas.append({**new, "revised_from": base, "revision_note": str(r.get("what_changed") or "")[:400]})
         added += 1
     (folder / "ideas.json").write_text(json.dumps({"ideas": ideas}, ensure_ascii=False, indent=1), encoding="utf-8")

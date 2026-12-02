@@ -43,8 +43,10 @@ focus words (everything else).
    how many ideas failed which checks, what it changed in the mechanics, and where hook/feel/depth came from.
 8. **Improve (once):** `PY R status <run_id> improving`, then `PY R improve <run_id>`. If it prints "nothing to
    improve", go to 9. Otherwise give the agent "do Job 4" with the folder path (continue the same agent if you can).
-   Check `revisions.json` exists (`ls`); if not, go to 9 and say so. Then `PY R revise <run_id>`, `PY R pairs <run_id>`,
-   give the agent "do Job 3 again: new pairs.json, judge every pair", then `PY R status <run_id> scoring` and
+   Check `revisions.json` exists (`ls`); if not, go to 9 and say so. Then `PY R revise <run_id>`, `PY R pairs <run_id>`.
+   If `pairs` lists revised ideas failing checks, give the agent ONCE: "Job 4 fix: these revisions failed checks:
+   <paste the lines>; write revisions.json again with only them, fixed", then `PY R revise` and `PY R pairs` again.
+   Then give the agent "do Job 3 again: new pairs.json, judge every pair", then `PY R status <run_id> scoring` and
    `PY R finish <run_id>` (the better of each idea and its revision is kept). Never a second improve round.
 9. **Reply** in at most 8 lines: the run id, which sources worked, how many screenshots the agent saw, the top 5 (title, score,
    one-line pitch, "revised" if it is a revision), and "Cards and evidence: AdForge → Ideas".

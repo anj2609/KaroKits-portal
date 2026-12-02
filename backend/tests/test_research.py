@@ -1075,8 +1075,11 @@ def test_improve_adds_revisions_beside_the_originals(tmp_path):
     assert [i["title"] for i in saved] == ["Fizz Party", "Other One", "Fizz Party Plus"]
     assert saved[2]["revised_from"] == "Fizz Party" and "five play pieces" in saved[2]["revision_note"]
     assert json.loads((tmp_path / "ideas.original.json").read_text())["ideas"][0]["title"] == "Fizz Party"
-    again = improve.add(tmp_path, saved)  # running it twice adds nothing twice
-    assert again["added"] == 0
+    fixed = [{"from": 0, "what_changed": "uses the coin, not a new medal", "idea": idea(title="Fizz Party Plus")}]
+    (tmp_path / "revisions.json").write_text(json.dumps({"revisions": fixed}))
+    again = improve.add(tmp_path, saved)  # the fix pass replaces the earlier revision of the same idea
+    after = json.loads((tmp_path / "ideas.json").read_text())["ideas"]
+    assert again["added"] == 1 and len(after) == 3 and "coin" in after[2]["revision_note"]
 
 
 def test_improve_lists_mechanics_with_room():
@@ -1099,3 +1102,13 @@ def test_an_idea_and_its_revision_never_both_stay():
     assert rows[1]["score"] > rows[0]["score"]
     assert rows[0]["checks"]["distinct"]["ok"] is False and "its revision 'Fizz Party Plus'" in rows[0]["checks"]["distinct"]["reason"]
     assert rows[1]["checks"]["distinct"]["ok"] is True
+
+
+def test_a_revision_that_fails_a_check_never_removes_its_original():
+    bad_rev = idea(title="Fizz Party Plus", revised_from="Fizz Party", build_effort="low", core_verb="pour",
+                   pitch="Pour fizzy sand into party bottles before the fizz overflows the counter.",
+                   why_now=[{"signal_id": "s1", "quote": "nothing like this idea at all"}])
+    orig = idea(title="Fizz Party", build_effort="high")
+    rows = runs.evaluate([orig, bad_rev], signals=SIGNALS, mechanics=MECHANICS, kinds=KINDS, our_games=[])
+    assert rows[1]["passed"] is False and rows[0]["checks"]["distinct"]["ok"] is True and rows[0]["passed"] is True
+    assert "is kept" in rows[1]["checks"]["distinct"]["reason"]
