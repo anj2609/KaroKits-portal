@@ -110,6 +110,18 @@ how-to screen, a first-play hint (show, don't tell), play with juice (tap feedba
 pop-ups, short shake on big moments, ease-out tweens), pause overlay (equal Resume / Home), game over or
 win card (score, best, retry, home).
 
+**A reason to play: a role, a goal and something new.** A board to clear is not a game people care about.
+- **The player has a role in the theme's world** (a perfumer, a baker, a florist, a stadium groundskeeper) and every
+  level is a task in that role: a customer's order, a delivery, a show to prepare. The level says it in words and
+  pictures before play ("Mira wants something fresh and sweet").
+- **The theme makes the rules.** Pieces, goals and new elements are things of that world with their own logic
+  (perfume: top, heart and base notes, customers' wishes, rare essences, a scent that must balance), never a
+  generic puzzle (screws, boxes, shelves) with the theme painted on. If you swap the art for another theme and the
+  game is unchanged, the theme is paint: redesign.
+- **A purpose across sessions** that the levels build: a shop that grows and gets visitors, a collection of your
+  creations to complete (each with its own name and picture), a place restored piece by piece. The player sees it grow.
+- **A USP in the first minute**: the one thing this game does that its similar games don't, shown in level 1.
+
 **Depth: a game people come back to, not a one-minute toy.** A player must have something new to see after ten
 minutes and something to chase tomorrow:
 - **Real stakes.** Every round can be lost or failed (a timer, limited moves, lives, a filling board), at the latest

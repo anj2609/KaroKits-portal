@@ -44,6 +44,9 @@ def idea(**kw) -> dict:
     base = {"title": "Fizz Party", "pitch": "Send rising party balloons to the shelf of their colour before the ceiling fills.",
             "fun": "a whole shelf fills with one colour and pops in a burst",
             "replay": "each level adds a new drift pattern and a faster ceiling to beat",
+            "fantasy": "you are the party planner dressing each summer party venue with balloons in its colours",
+            "purpose": "every venue you finish joins your planner's book and unlocks bigger parties to dress",
+            "usp": "missed balloons drift and swap places, so a miss changes the board instead of just costing time",
             "idle": "the balloons pile up under the ceiling and the level is lost in about ten seconds",
             "mechanic_id": "m1", "core_verb": "sort", "twist": "balloons drift and swap places when you miss",
             "theme": "summer party", "player_action": "one thumb: tap a balloon to send it to its shelf", "run_ends": "when the ceiling fills",
@@ -718,6 +721,7 @@ def test_fix14_finish_fails_the_fourth_idea_of_a_family(research_dirs):
              ("underwater reef", "Fish guide pearls into shells that open and close.", "currents drift the shells", "teal coral"),
              ("jungle temple", "Monkeys toss fruit onto totem ledges of their tribe.", "vines swing the ledges", "mossy stone")]
     four = [idea(title=f"Sort {i}", pitch=p, twist=tw, theme=t, look=lk, run_ends=f"when the {t} overflows",
+                 fantasy=f"you keep the {t} stores in order for everyone who trades there",
                  self_scores={"hook": 5 - i, "feel": 4, "depth": 3, "reasons": "r"}) for i, (t, p, tw, lk) in enumerate(looks)]
     with SessionLocal() as db:
         run, _ = _run_with_files(db, research_dirs, four)
@@ -1112,3 +1116,18 @@ def test_a_revision_that_fails_a_check_never_removes_its_original():
     rows = runs.evaluate([orig, bad_rev], signals=SIGNALS, mechanics=MECHANICS, kinds=KINDS, our_games=[])
     assert rows[1]["passed"] is False and rows[0]["checks"]["distinct"]["ok"] is True and rows[0]["passed"] is True
     assert "is kept" in rows[1]["checks"]["distinct"]["reason"]
+
+
+def test_ideas_need_a_fantasy_purpose_usp_and_the_theme_in_play():
+    no_why = idea()
+    for k in ("fantasy", "purpose", "usp"):
+        no_why.pop(k)
+    errs = chk.check_schema(no_why)["reason"]
+    assert all(k in errs for k in ("fantasy", "purpose", "usp"))
+    painted_on = idea(theme="luxury perfume boutique", fantasy="you clear a cabinet of coloured screws one by one",
+                      player_action="one thumb: tap a screw to move it", fun="a box of screws snaps shut with a chime")
+    r = chk.check_schema(painted_on)
+    assert r["ok"] is False and "must be in the play" in r["reason"]
+    in_play = idea(theme="luxury perfume boutique", fantasy="you are a perfumer blending scents to each customer's wish",
+                   player_action="one thumb: tap an essence vial to pour it", fun="the perfume clears to a perfect gold")
+    assert chk.check_schema(in_play)["ok"] is True

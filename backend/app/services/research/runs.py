@@ -278,9 +278,9 @@ def pairs(db: Session, run_id: str) -> dict:
     prs = pairwise.make_pairs(passing, run.id)
     title = lambda i: str(ideas[i].get("title") or "")  # noqa: E731
     data = {"run_id": run.id, "made_at": clock.now().isoformat(), "ideas": len(ideas), "passing": passing,
-            "criteria": {"hook": "which one a player gets and wants within 3 seconds",
+            "criteria": {"hook": "which one a player gets and wants within 3 seconds: a clear role and goal (its fantasy) and something they have not seen before (its usp)",
                          "feel": "which one feels more satisfying moment to moment (pops, snaps, combos)",
-                         "depth": "which one stays fresh longer over a week of short runs; an idea whose 'if you do nothing' (idle) "
+                         "depth": "which one stays fresh longer over a week of short runs and gives a reason to come back (its purpose: a place to grow, a collection to finish); an idea whose 'if you do nothing' (idle) "
                                   "lets it score or progress by itself loses (a game that simply waits, like a word puzzle, is fine)"},
             "pairs": [{"id": f"p{n}", "a": a, "b": b, "a_title": title(a), "b_title": title(b)} for n, (a, b) in enumerate(prs, 1)]}
     _write(folder / "pairs.json", data)

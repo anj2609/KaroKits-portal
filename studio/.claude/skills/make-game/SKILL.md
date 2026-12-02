@@ -17,7 +17,8 @@ the log. The AdForge login is in `ADFORGE_EMAIL` / `ADFORGE_PASSWORD`.
 `<ADFORGE_PYTHON>` below and in the agents' files are its absolute paths (give them to every agent).
 
 **Input:** an idea, or `requests/<id>.json` from AdForge (its `id` and `title` are fixed; `pitch`,
-`core_action`, `win_lose`, `mode`, `session_seconds` are the game; `genre`/`look` steer the style;
+`core_action`, `win_lose`, `mode`, `session_seconds`, and the idea's own `fun`, `replay`, `idle`, `fantasy`,
+`purpose` and `usp` are the game: give them all to the game designer word for word; `genre`/`look` steer the style;
 `ad_slots` are the starting ad list). Without a request, pick a title and a kebab-case id. Backgrounds
 are never ad slots; every ad sprite is one asset type from AdForge's catalogue (`tools/asset-types.json`) at exactly its size, and the game has themes (hub-rules §2). Every game reports its runs or levels and each player interaction with a branded piece (kit `runEnd`/`levelEnd`, `adEvent`), and shows a brand's own picture exactly (`isBrandPicture`); the AdForge check fails otherwise.
 
@@ -42,6 +43,9 @@ on giving up `... failed --error "<why>"`.
    pop, clear, match or score on their own; no way to lose and no "nothing happens"), send the brief back
    to a NEW `game-designer` with exactly that problem; do not start step 2 until it is fixed (at most
    twice, then fix the design yourself in the brief and log it).
+   **Reason gate (same time):** read `**Fantasy:**`, `**Purpose:**` and `**USP:**` and the theme check (hub-rules §4
+   "A reason to play"). Send it back if any is missing, if the pieces and goals are a generic puzzle with the theme
+   painted on (the rules would not change with other art), or if it dropped the request's own `fun` and `fantasy`.
    **Depth gate (same time):** read `**Progression:**`, `**Rewards:**` and `**Juice:**` (hub-rules §4 "Depth"). Send
    it back the same way if any is missing or thin: fewer than 30 levels (or 4 endless phases), fewer than 4 new
    elements each with the level where it arrives, no way to lose by level 3, or coins/stars that buy or unlock nothing.

@@ -24,6 +24,16 @@ ONE Write to the path you are given:
   you lose ("Burnt kernels end the round").
 - **Rules section** precise enough to code without asking: every tuning number (speeds, spawn rates,
   sizes in game units on a 720-wide canvas, timings in ms, difficulty curve as a formula or table).
+- First, the reason to play (hub-rules §4 "A reason to play"). A request from AdForge carries the idea's own `fun`,
+  `replay`, `idle`, `fantasy`, `purpose` and `usp`: build THAT game; keep its moment of fun and its fantasy, never
+  swap them for a simpler generic puzzle. Three sections, each required:
+  - `**Fantasy:**` who the player is and what each level is in that role (an order, a delivery, a commission), with
+    the line the level shows before play ("Mira wants something fresh and sweet").
+  - `**Purpose:**` what grows across sessions (the shop, its visitors, a named collection of the player's creations)
+    and where the player sees it.
+  - `**USP:**` the one thing similar games don't do, and how level 1 shows it.
+  Then a **theme check** line: the pieces, goals and every new element are things of the theme's world with its own
+  logic. Ask: if the art became another theme, would the rules change? If not, the theme is paint: redesign.
 - A section headed exactly `**Progression:**` (required; hub-rules §4 "Depth"): the **level table** for a levelled
   game, at least 30 levels in worlds of 10 (one row per level, or per band of levels with the formula for the rest:
   goal, limit (moves, time or lives), size, pieces, which new element appears), or for an endless game at least 4

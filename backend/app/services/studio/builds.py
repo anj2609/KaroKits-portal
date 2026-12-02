@@ -73,6 +73,9 @@ def request_from_idea(idea: GameIdea, kinds: dict[str, AssetKind], new: list[dic
         "genre": d.get("core_verb", ""), "core_action": d.get("player_action", ""), "win_lose": d.get("run_ends", ""),
         "mode": d.get("mode", ""), "session_seconds": d.get("session_seconds"), "look": d.get("look", ""),
         "theme": d.get("theme", ""), "twist": d.get("twist", ""), "themes": d.get("themes") or [],
+        # the game the idea designed, word for word: the designer builds it, not a new game from the pitch
+        "fun": d.get("fun", ""), "replay": d.get("replay", ""), "idle": d.get("idle", ""),
+        "fantasy": d.get("fantasy", ""), "purpose": d.get("purpose", ""), "usp": d.get("usp", ""),
         "ad_slots": slots, "competitors": [],
         "from": {"idea_id": idea.id, "run_id": idea.run_id, "approved_by": started_by, "approved_at": clock.now().isoformat()},
     }

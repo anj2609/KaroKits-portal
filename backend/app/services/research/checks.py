@@ -12,7 +12,12 @@ from .text import chart_name, contains_phrase, cosine, grams, letters, norm, wor
 
 # what makes the game worth playing, said before anything else: the satisfying moment, and why a player comes back
 FUN_FIELDS = {"fun": "the moment that feels good, in one sentence", "replay": "why a player starts a 10th run (what changes, what they chase)",
-              "idle": "what happens if the player does nothing for the whole round (they lose, or the score stays near zero)"}
+              "idle": "what happens if the player does nothing for the whole round (they lose, or the score stays near zero)",
+              # why the game matters to the player: a role in the theme's world, a goal across sessions, and what is new
+              "fantasy": "who the player is in the theme's world and what they make or do there (a perfumer mixing scents for customers)",
+              "purpose": "the goal a player works toward across many sessions (a boutique to grow, a collection to complete)",
+              "usp": "what this game does that its similar games don't, seen in the first minute"}
+THEME_STOP = {"the", "and", "with", "for", "game", "games", "puzzle", "style", "theme", "world", "cute", "cozy", "cosy"}
 MIN_FUN_WORDS = 6
 STR_FIELDS = ("title", "pitch", "core_verb", "twist", "theme", "player_action", "run_ends", "mode", "look", "build_effort")
 MODES = ("levels", "endless")
@@ -124,6 +129,14 @@ def check_schema(idea: dict, own: bool = False) -> dict:
             continue
         if not isinstance(v, str) or len(re.findall(r"\w+", v)) < MIN_FUN_WORDS:
             errs.append(f"{k} must say {what} in at least {MIN_FUN_WORDS} words")
+    if not own and isinstance(idea.get("theme"), str):
+        # the theme is in the play, not painted on: what the player does or enjoys names a thing of the theme's world
+        theme = {w for w in re.findall(r"[a-z]+", idea["theme"].lower()) if len(w) > 3 and w not in THEME_STOP}
+        play = set(re.findall(r"[a-z]+", " ".join(_s(idea.get(k)) for k in ("player_action", "fun", "fantasy")).lower()))
+        stems = lambda ws: {w[:5] for w in ws}  # noqa: E731  (perfume/perfumer, bottle/bottles)
+        if theme and not stems(theme) & stems(play):
+            errs.append(f"the theme ({idea['theme']}) must be in the play: player_action, fun or fantasy must name what the "
+                        "player does or makes in that world, not only how it looks")
     ss = idea.get("session_seconds")
     if isinstance(ss, bool) or not isinstance(ss, (int, float)):
         errs.append("session_seconds must be a number")

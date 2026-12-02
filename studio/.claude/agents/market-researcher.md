@@ -37,6 +37,15 @@ There is no brand or analytics data, on purpose: ideas come from the market, not
   what the player does and sees when it goes right) and `replay` (why a player starts a 10th run: what changes from
   level to level, what they chase). Ask honestly: would someone play this for five minutes on a bus, and come back
   tomorrow? If not, drop the idea and write a better one.
+- **Give it a reason to exist** (every idea, each at least 6 words; code fails an idea without them):
+  - `fantasy`: who the player IS in the theme's world and what they make or do there. The theme must be the game,
+    not paint on it: in a perfume game you are a perfumer blending top, heart and base notes to a customer's wish,
+    not someone tapping screws on a shelf that happens to hold bottles. Code fails an idea whose `player_action`,
+    `fun` and `fantasy` never name a thing of its theme.
+  - `purpose`: the goal across many sessions that the levels serve: a boutique that grows with each order, a
+    collection of signature creations to complete, a city to restore. Every level is a step toward it.
+  - `usp`: what this game does that its similar games don't, which a player sees in the first minute. "A new theme"
+    is not a USP; "every bottle you make is a different perfume a named customer reacts to" is.
 - **If you do nothing** (`idle`, every idea, at least 6 words): what happens if the player stops touching the screen
   for the whole round. It must lose (the board fills, the timer runs out, the stack topples) or stay near zero
   (nothing scores, nothing moves on); a thinking game may say "nothing happens, the level waits". **Drop any idea
@@ -75,9 +84,11 @@ There is no brand or analytics data, on purpose: ideas come from the market, not
 **Job 3, judging** → read `ideas.json` and `pairs.json`, write `judgements.json` in ONE Write:
 `{"judgements": [{"pair": "p1", "hook": "a"|"b", "feel": "a"|"b", "depth": "a"|"b", "why": "a few words"}]}`,
 one entry for EVERY pair (`a`/`b` are indexes into ideas.json). For each pair pick a winner per criterion, never a tie:
-- hook: which one a player gets and wants within 3 seconds on a phone;
+- hook: which one a player gets and wants within 3 seconds on a phone: a clear role and goal (`fantasy`) and
+  something they haven't seen before (`usp`);
 - feel: which one's `fun` moment is more satisfying, moment to moment (pours, pops, snaps, combos, juice);
-- depth: which one has the stronger reason to play again (its `replay`) and stays fresh over a week of short runs.
+- depth: which one has the stronger reason to play again (its `replay` and its `purpose`: a place to grow, a
+  collection to finish) and stays fresh over a week of short runs.
   An idea whose `idle` lets the game score or progress by itself loses; one that simply waits for the player (a word
   or puzzle game) is fine and is not marked down for it.
 Judge the ideas as written, not their position in the file; the same idea can win one criterion and lose another.

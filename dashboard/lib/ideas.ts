@@ -25,7 +25,7 @@ export type Idea = {
   id: string; run_id?: string | null; rank?: number | null; status: string; title: string; passed?: boolean | null;
   score?: number | null; breakdown?: unknown; checks?: Record<string, Check> | null; note?: string | null;
   created_at?: string | null; decided_by?: string | null; decided_at?: string | null; data?: Record<string, any> | null;
-  pitch?: string; fun?: string; replay?: string; idle?: string; mechanic_id?: string; core_verb?: string; twist?: string; theme?: string; player_action?: string;
+  pitch?: string; fun?: string; replay?: string; idle?: string; fantasy?: string; purpose?: string; usp?: string; mechanic_id?: string; core_verb?: string; twist?: string; theme?: string; player_action?: string;
   run_ends?: string; mode?: string; session_seconds?: number; look?: string; themes?: string[];
   ad_objects?: AdObject[]; new_objects?: NewObject[]; known_game_note?: string | null; why_now?: Evidence[]; similar_games?: Similar[]; build_effort?: string;
   revised_from?: string | null; revision_note?: string | null;

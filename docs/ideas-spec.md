@@ -134,6 +134,8 @@ Code checks it in `finish` (and `pairs`) and reports what it changed:
 { "ideas": [{
    "title": "Fizz Stack", "pitch": "One sentence.",
    "fun": "the moment that feels good (6+ words)", "replay": "why a 10th run (6+ words)",
+   "fantasy": "who the player is in the theme's world and what they make (6+ words)",
+   "purpose": "the goal across many sessions the levels serve (6+ words)", "usp": "what similar games don't do (6+ words)",
    "idle": "if you do nothing: what happens when the player stops touching the screen for the whole round (6+ words)",
    "mechanic_id": "m1", "core_verb": "stack", "twist": "one fresh twist", "theme": "summer beach",
    "player_action": "one thumb: tap to drop", "run_ends": "when ...", "mode": "levels|endless", "session_seconds": 60,
@@ -150,7 +152,9 @@ Code checks it in `finish` (and `pairs`) and reports what it changed:
 `similar_games` are settled by code in `finish` (`similar.py`): a cited game stays only if it is one of the idea's mechanic's games (or a chart game of its family), and the list is topped up to 3 from the mechanic's own games, rising first; each says why (`why_similar`).
 `new_objects` (optional; or `ad_objects` entries with `"new": true`): objects the catalogue lacks. Size piece 256x256 /
 bar 512x128 / banner 1024x256 / poster 768x512; shape round/outline/rect. They join the catalogue only when the game
-is built. `self_scores` are only a fallback for §6b.
+is built. `self_scores` are only a fallback for §6b. `fantasy`, `purpose` and `usp` are required (schema), and the theme must be in the play:
+`player_action`, `fun` or `fantasy` names a thing of the theme's world (schema fails a theme that is only paint). Studio's build
+request carries `fun`, `replay`, `idle`, `fantasy`, `purpose` and `usp` word for word.
 `idle` ("If you do nothing"): the player must lose or stay near zero (the board fills, the timer runs out; nothing
 scores by itself); a thinking game may say "nothing happens, the level waits". An idea whose game would progress or
 score with no input plays itself and is dropped (and fails the `idle` check).
