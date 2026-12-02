@@ -9,9 +9,9 @@ breakdown = {part: {points, max, label, note}}.
 - brands (15): how many ad objects, how many of them you play with, how many any brand can supply. Valid new objects
   count like catalogue ones. Nothing about which brands we have: ideas come from the market.
 - buildable (10): build effort.
-- fresh (10): how crowded the idea's mechanic family is with established games in the current charts (few = room;
-  many = crowded; no chart game at all = unproven); rising games are not crowding, rising rewards them. Minus a
-  little when it plays like a famous game with only a new theme."""
+- fresh (10): how crowded the idea's mechanic family is in the current charts (few games = room; many = crowded;
+  none = unproven), minus a little when it plays like a famous game with only a new theme. The charts collected are
+  the new, young and climbing ones, so a family's share of them is how crowded the rising market already is."""
 import math
 from dataclasses import dataclass, field
 
@@ -58,14 +58,6 @@ class ScoreContext:
             self._families[fam] = len(mech.family_games(fam, self.mechanics, self.signals))
         return self._families[fam]
 
-    def family_established(self, fam: str) -> int:
-        """How many of the family's chart games are established (no young, new, climbing or recent signal): only
-        these make a family crowded. Rising games are the opportunity, and the rising part already rewards them."""
-        key = "est:" + fam
-        if key not in self._families:
-            games = mech.family_signals(fam, self.mechanics, self.signals)
-            self._families[key] = sum(all(_kind(s) == "established" for s in sigs) for sigs in games.values())
-        return self._families[key]
 
 
 def _part(points: float, mx: float, label: str, note: str) -> dict:
@@ -165,16 +157,14 @@ def fresh(idea: dict, sc: ScoreContext, known_note: str | None = None) -> dict:
     m = sc.mechanics.get(idea.get("mechanic_id") or "")
     fam = mech.family_key(m, idea.get("core_verb") or "")
     n = sc.family_size(fam) if fam else 0
-    est = sc.family_established(fam) if fam else 0
     total = sc.chart_games()
     if n == 0:
         pts, why = 3.0, "unproven: no chart game plays like this"
-    elif est <= FEW_GAMES:
+    elif n <= FEW_GAMES:
         pts, why = 10.0, "room in the charts"
     else:
-        pts, why = next((p, w) for top, p, w in FRESH_SHARE if est / max(1, total) < top)
-    note = (f"{why}: {est} established of the family's {n} chart games ({total} distinct in the run), family {fam!r}"
-            if fam else why)
+        pts, why = next((p, w) for top, p, w in FRESH_SHARE if n / max(1, total) < top)
+    note = f"{why}: {n} of {total} distinct chart games are in the family {fam!r}" if fam else why
     if known_note and chk.theme_only_twist(idea):
         pts -= KNOWN_THEME_ONLY
         note += f"; {known_note.split(';')[0].lower()} with only a new theme (-{KNOWN_THEME_ONLY:g})"

@@ -280,15 +280,6 @@ def test_fix19_fresh_from_how_crowded_the_family_is():
     assert scoring.fresh(idea(), sctx(MECHANICS, few), known_note="Plays like Stack; twist: x")["points"] == 10  # a real twist
 
 
-def test_fresh_counts_only_established_games_as_crowding():
-    rising_many = [_chart(f"r{i}", "chart_young", stage="young", rising=True, spread=5) for i in range(40)]
-    m_ = {"m1": {"id": "m1", "verb": "sort", "seen_in": [s["id"] for s in rising_many]}}
-    hot = scoring.fresh(idea(), sctx(m_, rising_many))
-    assert hot["points"] == 10 and "0 established of the family's 40" in hot["note"]  # rising games are not crowding
-    old_many = [_chart(f"e{i}", "apple_chart") for i in range(40)]
-    assert scoring.fresh(idea(), sctx(MECHANICS, old_many))["points"] < 5
-
-
 def test_judged_criteria_give_the_runs_best_idea_full_marks():
     games = [(0, 1), (0, 2), (1, 2)]  # idea 0 beats both, idea 1 beats 2
     st = pairwise.strengths(games)
