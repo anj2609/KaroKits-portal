@@ -147,6 +147,7 @@ Code checks it in `finish` (and `pairs`) and reports what it changed:
    "build_effort": "low|medium|high"
 }]}
 ```
+`similar_games` are settled by code in `finish` (`similar.py`): a cited game stays only if it is one of the idea's mechanic's games (or a chart game of its family), and the list is topped up to 3 from the mechanic's own games, rising first; each says why (`why_similar`).
 `new_objects` (optional; or `ad_objects` entries with `"new": true`): objects the catalogue lacks. Size piece 256x256 /
 bar 512x128 / banner 1024x256 / poster 768x512; shape round/outline/rect. They join the catalogue only when the game
 is built. `self_scores` are only a fallback for §6b.
@@ -183,12 +184,12 @@ Zuma; text similarity ≥ 0.25 to its description, or 3 of its key action words)
 | part | points | from |
 |---|---|---|
 | proof the mechanic is rising | 25 | its checked mechanic's young / new / climbing / under-a-year games on both stores (up to 15; established games 0.5 each), their spread in charts x countries (up to 10); web-only = unproven, at most 5 |
-| 3-second hook | 15 | pairwise judgements (Bradley–Terry strength with one virtual win and loss); without judgements the self-score, and the note says so |
+| 3-second hook | 15 | pairwise judgements (Bradley–Terry strength with one virtual win and loss), relative to the run's strongest idea on the criterion, which gets full marks; without judgements the self-score, and the note says so |
 | satisfying feel | 10 | pairwise judgements (same) |
 | session and depth | 15 | depth from the pairwise judgements (10.5; an `idle` that lets the game score or progress by itself loses; a game that waits is fine) + mode/session fit (4.5) |
 | brand objects | 15 | number of objects (6), share you play with (4.5), share any brand can supply (4.5); new objects count normally; no demand |
 | buildable by the studio | 10 | `build_effort` low 10 / medium 6 / high 2 |
-| familiar but fresh | 10 | how crowded its mechanic family is in the current charts: distinct chart games (both stores, by name) whose title or own description mentions the family's action. None 3 ("unproven"), 1–3 10; more, by share of all the run's chart games: < 2 % 10, < 4 % 8, < 7 % 6, < 12 % 4, else 2. −3 with a known-game note and a theme-only twist |
+| familiar but fresh | 10 | how crowded its mechanic family is with established games in the current charts: distinct chart games (both stores, by name) whose title or own description mentions the family's action; a game with any young, new, climbing or under-a-year signal is rising, not crowding. No chart game at all 3 ("unproven"), up to 3 established 10; more, by the established share of all the run's chart games: < 2 % 10, < 4 % 8, < 7 % 6, < 12 % 4, else 2. −3 with a known-game note and a theme-only twist |
 Top 5 = best scores among ideas passing every check, one per mechanic `family` (falls back to `core_verb`).
 
 ## 9. Storage (migrations 0009, 0010)

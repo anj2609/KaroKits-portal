@@ -13,12 +13,17 @@ you are pointed to. Never read other games' code.
 difficulty, win/lose, with a seedable random (`seedFrom` from `src/hook.ts`). Tuning numbers in
 `src/game/config.ts` (from the brief); the brief's session length as `session_seconds` in
 `data/config.json` (the kit's idle check reads it). Follow the brief's "If the player does nothing": with
-no input the round never scores or progresses by itself (test it in `rules.test.ts`). Vitest tests in `tests/unit/rules.test.ts` covering scoring,
-lose condition, difficulty curve and determinism with a seed. Done: `npx vitest run` passes.
+no input the round never scores or progresses by itself (test it in `rules.test.ts`). Build the brief's
+**Progression** in full: every level (or phase) of its table as data in `src/game/levels.ts` (generated from the
+brief's parameters where it gives a formula), every new element it names working from the level where it arrives,
+and the **Rewards** (what coins/stars buy or unlock, saved with `Store`). Never ship fewer levels or elements than the
+brief. Vitest tests in `tests/unit/rules.test.ts` covering scoring, lose condition, difficulty curve, that the level
+count and each new element's first level match the brief, and determinism with a seed. Done: `npx vitest run` passes.
 
 **Play job:** `src/game/boot.ts` (loads every AdForge sprite by its key with `this.load.image`) and
 `src/game/play.ts`: draws from `style.ts` only (no new colours or fonts), drives `rules.ts` from the
-scene clock, keeps public state in `this.state`, juice on every action, the pause overlay (on Back
+scene clock, keeps public state in `this.state`, juice on every action exactly as the brief's **Juice** section says
+(combos and streaks make it bigger), the level select or world map and the reward unlocks the brief describes, the pause overlay (on Back
 via `onBack()` returning true, on the kit's `'hub-pause'`, and on its pause button; Back while paused
 resumes), the HUD inside 24 units of every edge, the first-play hint. The pause overlay's Resume and Home are the
 same width and height (use the style's pause helper). Ad sprites are drawn with

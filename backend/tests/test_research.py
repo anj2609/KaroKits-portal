@@ -280,6 +280,46 @@ def test_fix19_fresh_from_how_crowded_the_family_is():
     assert scoring.fresh(idea(), sctx(MECHANICS, few), known_note="Plays like Stack; twist: x")["points"] == 10  # a real twist
 
 
+def test_fresh_counts_only_established_games_as_crowding():
+    rising_many = [_chart(f"r{i}", "chart_young", stage="young", rising=True, spread=5) for i in range(40)]
+    m_ = {"m1": {"id": "m1", "verb": "sort", "seen_in": [s["id"] for s in rising_many]}}
+    hot = scoring.fresh(idea(), sctx(m_, rising_many))
+    assert hot["points"] == 10 and "0 established of the family's 40" in hot["note"]  # rising games are not crowding
+    old_many = [_chart(f"e{i}", "apple_chart") for i in range(40)]
+    assert scoring.fresh(idea(), sctx(MECHANICS, old_many))["points"] < 5
+
+
+def test_judged_criteria_give_the_runs_best_idea_full_marks():
+    games = [(0, 1), (0, 2), (1, 2)]  # idea 0 beats both, idea 1 beats 2
+    st = pairwise.strengths(games)
+    by = {c: {i: {"strength": s, "wins": sum(w == i for w, _ in games), "games": 2} for i, s in st.items()} for c in pairwise.CRITERIA}
+    sc = sctx(judged=scoring.Judged(by=by, note="pairwise", used=True))
+    assert st[0] < 0.95  # the raw strength of an unbeaten idea never reaches 1
+    best = scoring.score(idea(), sc, 0)[1]
+    assert best["hook"]["points"] == 15 and best["feel"]["points"] == 10 and "100% of the run's best" in best["hook"]["note"]
+    mid = scoring.score(idea(), sc, 1)[1]
+    assert 0 < mid["hook"]["points"] < 15
+
+
+def test_similar_games_come_from_the_ideas_own_mechanic():
+    from app.services.research import similar
+    games = [_chart("y1", "chart_young", stage="young", rising=True, spread=9, title="Young Sorter"),
+             _chart("o1", "apple_chart", spread=40, title="Old Sorter"),
+             _chart("y2", "chart_new", stage="new", rising=True, spread=3, title="New Sorter"),
+             _chart("y3", "chart_young", stage="young", rising=True, spread=20, title="Young Sorter"),  # same game, other store
+             _chart("x1", "apple_chart", title="Racing Cars", text="drive fast round the track")]
+    m_ = {"m1": {"id": "m1", "verb": "sort", "seen_in": ["y1", "o1", "y2", "y3"]}}
+    i = idea(similar_games=[{"signal_id": "x1", "what_players_complain_about": "ads"},  # plays nothing like it: dropped
+                            {"signal_id": "o1", "what_players_complain_about": "slow"}])
+    similar.pick([i], m_, games)
+    got = [g["signal_id"] for g in i["similar_games"]]
+    assert got == ["o1", "y3", "y2"]  # the agent's valid pick kept, then rising games, one per game name
+    assert all(g["why_similar"] == "same mechanic: sort" for g in i["similar_games"])
+    no_mech = idea(mechanic_id="zz", core_verb="zzz", similar_games=[{"signal_id": "x1"}])
+    similar.pick([no_mech], m_, games)
+    assert [g["signal_id"] for g in no_mech["similar_games"]] == ["x1"]  # nothing known about it: left as cited
+
+
 def test_top5_takes_one_idea_per_mechanic_family():
     ideas = [idea(core_verb=v) for v in ("sort", "sort", "stack", "pop", "slice", "merge", "run")]
     assert scoring.top5(ideas, [90, 85, 80, 70, 60, 50, 40], [True] * 7) == [0, 2, 3, 4, 5]  # no family: by core verb

@@ -16,7 +16,7 @@ from ...config import get_settings
 from ...models import GameIdea, ResearchChartRank, ResearchRun
 from .. import kinds as kinds_svc
 from . import brief as brief_svc, checks as chk, cited_reviews, collectors, context as ctx_svc, jobs, mechanics as mech_svc, pairwise, \
-    scoring, signals as sig
+    scoring, signals as sig, similar
 
 ACTIVE = ("queued", "collecting", "mechanics", "ideas", "scoring")
 STEPS = ("collecting", "mechanics", "ideas", "scoring", "done", "failed")
@@ -319,7 +319,7 @@ def resolve(idea: dict, signals: dict[str, dict]) -> dict:
                 complaints.append({"signal_id": cid, "quote": c.get("text"), "url": c.get("url"), "title": c.get("title"),
                                    "stars": (c.get("meta") or {}).get("stars")})
         similar.append({"signal_id": g.get("signal_id"), "url": s.get("url"), "name": s.get("title"), "source": s.get("source"),
-                        "store": (s.get("meta") or {}).get("store"),
+                        "store": (s.get("meta") or {}).get("store"), "why_similar": g.get("why_similar"),
                         "what_players_complain_about": g.get("what_players_complain_about"), "complaints": complaints})
     return {"why_now": why, "similar_games": similar}
 
@@ -381,6 +381,7 @@ def _finish(db: Session, run: ResearchRun, *, fetch_reviews: bool = True, fetche
     sdata, signals, ideas, mechanics, mreport, merr = _load(folder, fail)
     set_status(db, run, "scoring")
     db.commit()
+    similar.pick(ideas, mechanics, signals)  # similar games from the idea's own mechanic, before their reviews are fetched
 
     # reviews for the store games the ideas actually cite, then their real complaints on the cards
     if fetch_reviews:

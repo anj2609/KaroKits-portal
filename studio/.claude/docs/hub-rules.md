@@ -110,6 +110,22 @@ how-to screen, a first-play hint (show, don't tell), play with juice (tap feedba
 pop-ups, short shake on big moments, ease-out tweens), pause overlay (equal Resume / Home), game over or
 win card (score, best, retry, home).
 
+**Depth: a game people come back to, not a one-minute toy.** A player must have something new to see after ten
+minutes and something to chase tomorrow:
+- **Real stakes.** Every round can be lost or failed (a timer, limited moves, lives, a filling board), at the latest
+  from level 3 or the first 30 s of an endless run. "No way to lose, mistakes only cost a star" is not enough.
+- **Content that changes.** Levelled: at least 30 levels from a level table (hand-made or generated from parameters),
+  in 3 or more worlds of 10. Endless: at least 4 phases that change how it plays (speed, new hazards, new piece
+  types). Either way at least 4 **new elements** introduced over time (an obstacle, a special piece, a modifier, a
+  booster), one at a time, each first shown in a level built to teach it. Level 10 must play differently from level 2.
+- **A skill ceiling.** Combos, streaks or chains that a good player earns on purpose, with feedback that grows with
+  them (bigger pop, rising pitch, multiplier on screen); 1 to 3 stars per level for a clear, harder goal.
+- **Rewards that are spent.** Coins, stars or points buy or unlock something the player sees: new worlds (by stars),
+  boosters, or looks for the play piece. Never coins that do nothing. The title shows the next unlock and how far
+  away it is; the end card shows the progress this round made toward it.
+- **A fast first minute.** Level 1 teaches the core action in under 10 s; by level 3 the player has met the twist;
+  "Retry" and "Next" are one tap, with no waiting.
+
 ## 5. Done means
 `npm run check` passes (types, unit, build, single build, browser tests incl. the kit's Back and how-to
 tests, the idle check against QA's bot score,

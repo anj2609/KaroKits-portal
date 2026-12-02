@@ -42,6 +42,9 @@ on giving up `... failed --error "<why>"`.
    pop, clear, match or score on their own; no way to lose and no "nothing happens"), send the brief back
    to a NEW `game-designer` with exactly that problem; do not start step 2 until it is fixed (at most
    twice, then fix the design yourself in the brief and log it).
+   **Depth gate (same time):** read `**Progression:**`, `**Rewards:**` and `**Juice:**` (hub-rules §4 "Depth"). Send
+   it back the same way if any is missing or thin: fewer than 30 levels (or 4 endless phases), fewer than 4 new
+   elements each with the level where it arrives, no way to lose by level 3, or coins/stars that buy or unlock nothing.
 2. **Foundation**, three agents: `gameplay-programmer` (rules job), `technical-artist` (art, the app
    icon `icon.png` and the manifest), `ui-programmer` (style job). Give each the game folder, the brief and the card paths.
 3. **Screens**, two NEW agents (fresh context, not the ones from step 2): `gameplay-programmer` (play

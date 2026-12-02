@@ -185,6 +185,7 @@ export function IdeaCard({ idea, onChanged, compact }: { idea: Idea; onChanged: 
               return (
                 <li key={i} className="text-sm">
                   <Link href={g.url}>{g.name || g.title || g.signal_id}</Link>
+                  {g.why_similar && <span className="text-muted"> · {g.why_similar}</span>}
                   {g.what_players_complain_about && <span className="text-muted"> · players complain: {g.what_players_complain_about}</span>}
                   {qs.map((q, j) => <div key={j} className="mt-1 border-l-2 border-line pl-3 text-xs italic text-muted">
                     “{q.quote}”{q.url && <> <a href={q.url} target="_blank" rel="noreferrer" className="not-italic text-brand hover:underline">review</a></>}</div>)}

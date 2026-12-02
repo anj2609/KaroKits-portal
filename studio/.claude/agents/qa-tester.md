@@ -20,6 +20,9 @@ and timeouts are already configured: do not change `playwright.config.ts`.
    round must score under 10% of it, so a weak bot hides a game that plays itself. Also: Back in play
    opens pause and Back again resumes; Back on the title sets `exited`. Fresh storage shows the how-to
    screen before the first round: `startRound` goes through it.
+   Also a **depth test** in the same file (hub-rules §4 "Depth"): jump to a late level (or phase) through the hook and
+   check it differs from level 1 the way the brief's Progression says (a new element present, a tighter limit); lose
+   a round on purpose and check it ends as lost; spend or unlock one reward and check it stays after a reload.
 2. `tests/integration/adswap.spec.ts`: wrap `Phaser.Loader.LoaderPlugin.prototype.addFile` like the
    real SDK (`<ADFORGE_ROOT>/sdk/js/adforge-game.js`) so every sprite key loads an opaque square test ad;
    the game still boots and plays.

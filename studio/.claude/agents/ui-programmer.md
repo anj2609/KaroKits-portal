@@ -19,7 +19,9 @@ top left when `inHub()`, a small `?` button named `help` calling the kit's `open
 Space call `playOrHowto(this)`), `src/game/howto.ts` (scene key `howto`, in the game's own style: the
 brief's 2 or 3 "How to play" steps, one line each with a small picture drawn from the game's own sprites,
 and ONE big Play / Got it button named `play` calling `closeHowto(this)`; KIT.md 11), `src/game/over.ts`
-(score, best, retry, home) and any settings screen, plus the scene list in `src/main.ts`:
+(score, best, stars, retry, next, home, and the progress this round made toward the next unlock) and any settings
+screen, plus what the brief's **Rewards** need: the title's "next unlock" line, the world map or level select (locked
+worlds show the stars they need), and the shop or unlock screen where coins or stars are spent, plus the scene list in `src/main.ts`:
 `startGame({ id, scenes: [Boot, Title, Howto, Play, Over, ...], home: 'title' })`. Name buttons with
 `setName` on the interactive object (the checks tap them by name). Menus define no `onBack` (the kit
 handles them).

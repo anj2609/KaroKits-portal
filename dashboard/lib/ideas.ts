@@ -15,7 +15,7 @@ export type Evidence = { signal_id?: string; url?: string | null; title?: string
 export type Complaint = { quote?: string | null; text?: string | null; url?: string | null; title?: string | null; signal_id?: string };
 export type Similar = {
   signal_id?: string; url?: string | null; title?: string | null; name?: string | null; source?: string | null;
-  what_players_complain_about?: string | null; complaints?: (Complaint | string)[]; complaint_quotes?: (Complaint | string)[];
+  why_similar?: string | null; what_players_complain_about?: string | null; complaints?: (Complaint | string)[]; complaint_quotes?: (Complaint | string)[];
 };
 export type AdObject = { asset_kind: string; name?: string | null; role_in_play?: string | null; why_brandable?: string | null; universal?: boolean | null };
 /** An object the idea proposes that is not in the catalogue yet; it joins the catalogue when the game is built. */

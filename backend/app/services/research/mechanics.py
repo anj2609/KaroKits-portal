@@ -79,18 +79,28 @@ def summary(report: dict) -> str:
     return "; ".join(parts)
 
 
-def family_games(fam: str, mechanics: dict[str, dict], signals: dict[str, dict]) -> set[str]:
-    """The distinct chart games (by name, across stores) that play like this family: the family's own seen_in games
-    and every chart game in the run whose text mentions one of the family's mechanic actions."""
+def family_signals(fam: str, mechanics: dict[str, dict], signals: dict[str, dict]) -> dict[str, list[dict]]:
+    """The distinct chart games (by name, across stores) that play like this family, each with its chart signals: the
+    family's own seen_in games and every chart game in the run whose text mentions one of the family's mechanic
+    actions."""
     ms = [m for m in mechanics.values() if family_key(m) == fam] or [{"verb": fam}]  # no mechanic: the family words as the verb
-    names = set()
+    out: dict[str, list[dict]] = {}
+
+    def add(s: dict):
+        name = name_key(s.get("title", ""))
+        if name and s not in out.setdefault(name, []):
+            out[name].append(s)
     for m in ms:
         for sid in m.get("seen_in") or []:
             s = signals.get(sid)
             if s and s.get("source") in CHART_SOURCES:
-                names.add(name_key(s.get("title", "")))
+                add(s)
     for s in signals.values():
         if s.get("source") in CHART_SOURCES and any(vocab.matches_mechanic(m, _text(s)) for m in ms):
-            names.add(name_key(s.get("title", "")))
-    names.discard("")
-    return names
+            add(s)
+    return out
+
+
+def family_games(fam: str, mechanics: dict[str, dict], signals: dict[str, dict]) -> set[str]:
+    """The names of the family's distinct chart games (see family_signals)."""
+    return set(family_signals(fam, mechanics, signals))
