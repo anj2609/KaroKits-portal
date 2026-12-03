@@ -54,8 +54,15 @@ def publish(db: Session, app: Application, by: str) -> HubGame:
     if zip_path is None:
         raise bad_request("not_packaged", f"{app.name}'s package {entry.get('archive')} is missing from the hub folder")
     port, orientation, color = entry.get("port"), entry.get("orientation") or "portrait", entry.get("color") or "#7C4DFF"
-    if not isinstance(port, int) or not 1024 < port < 65536 or orientation not in _ORIENTATIONS or not _COLOR.match(color):
-        raise bad_request("bad_package", f"{app.name}'s hub entry has a bad port, orientation or colour")
+    if isinstance(color, str) and re.fullmatch(r"[0-9A-Fa-f]{6}", color.strip()):
+        color = "#" + color.strip()  # a colour written without its "#"
+    if not isinstance(port, int) or not 1024 <= port <= 65535:
+        raise bad_request("bad_package", f"{app.name}'s hub entry has a bad port ({port!r}); it needs a number from 1024 to 65535")
+    if orientation not in _ORIENTATIONS:
+        raise bad_request("bad_package", f"{app.name}'s hub entry has a bad orientation ({orientation!r}); "
+                                         f"it needs portrait, landscape or any")
+    if not isinstance(color, str) or not _COLOR.match(color):
+        raise bad_request("bad_package", f"{app.name}'s hub entry has a bad colour ({color!r}); it needs a #RRGGBB colour")
     taken = db.scalar(select(HubGame).where(HubGame.port == port, HubGame.app_key != app.app_key))
     if taken is not None:
         raise conflict("port_taken", f"Port {port} is already {taken.title}'s in the hub; give {app.name} its own in games.json")
