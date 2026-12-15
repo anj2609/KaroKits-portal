@@ -14,7 +14,7 @@ from ..errors import ApiError, conflict, not_found
 from ..models import Application, Assignment, BrandCampaign, Creative, CreativeTest, LiftAnswer, LiftPoll, Placement, User
 from ..schemas import BrandCampaignMeasureIn, BrandCampaignOut, PollIn
 from ..security import require
-from ..services import audit, creatives as creative_svc, kinds as kinds_svc, reports
+from ..services import audit, creatives as creative_svc, kinds as kinds_svc, reports, stores
 from ..services.analytics import HUB
 from .brands import _brand, _read
 from .deps import base_url, get_app, touch
@@ -213,3 +213,16 @@ def game(app_key: str, frm: date | None = Frm, to: date | None = To, _: User = D
 @router.get("/analytics/audience")
 def audience(frm: date | None = Frm, to: date | None = To, _: User = Depends(require("viewer")), db: Session = Depends(get_db)):
     return _mg(reports.audience_report(db, *_range(frm, to)))
+
+
+# ---------- store downloads (services/stores.py) ----------
+@router.get("/analytics/stores")
+def store_downloads(frm: date | None = Frm, to: date | None = To, _: User = Depends(require("viewer")), db: Session = Depends(get_db)):
+    """The Game Hub's official downloads from Google Play and the App Store, and each store's last import."""
+    return stores.report(db, *_range(frm, to))
+
+
+@router.post("/analytics/stores/import")
+def import_store_downloads(_: User = Depends(require("editor")), db: Session = Depends(get_db)):
+    """Import both stores now (also runs by itself every few hours). Says what each store answered."""
+    return [{"store": r.store, "ok": r.ok, "message": r.message} for r in stores.import_all(db, clock.now(), only_configured=False)]

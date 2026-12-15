@@ -560,6 +560,33 @@ class StudioBuild(Base):
                       Index("ix_studio_builds_started", "started_at"))
 
 
+class StoreDay(Base):
+    """One day of the Game Hub's official store numbers (services/stores.py), for one store and one country ('' = the
+    whole store). Imports overwrite a day, since the stores revise their recent days. A count the store does not
+    report is null (Google Play has no redownloads, the App Store no uninstalls or active devices)."""
+    __tablename__ = "store_days"
+    store: Mapped[str] = mapped_column(String(16), primary_key=True)  # play | app_store
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    country: Mapped[str] = mapped_column(String(8), primary_key=True, default="")
+    downloads: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    redownloads: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updates: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    uninstalls: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    active_devices: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    imported_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    __table_args__ = (CheckConstraint("store in ('play','app_store')", name="ck_store_day_store"),)
+
+
+class StoreImport(Base):
+    """The last import from each store: when, whether it worked, and what it said."""
+    __tablename__ = "store_imports"
+    store: Mapped[str] = mapped_column(String(16), primary_key=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    message: Mapped[str] = mapped_column(Text, default="")
+    last_ok_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
 class HubGame(Base, Stamped):
     """A game published to the Game Hub from AdForge: the hub lists it and downloads its zip the first time it is
     played, so a new game (or a new build of one) reaches players without a store release. One row per game; publishing

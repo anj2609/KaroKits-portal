@@ -50,6 +50,21 @@ class Settings(BaseSettings):
     analytics_min_group: int = 50
     analytics_prune_interval_seconds: int = 6 * 3600
 
+    # Store downloads (docs/store-analytics-setup.md): the Game Hub's official numbers, read once in a while from
+    # Google Play's reports bucket and App Store Connect's sales reports. Both read-only; leave empty to skip a store.
+    play_reports_bucket: str = ""
+    play_package: str = "com.gamehub.game_hub"
+    play_credentials_file: str = ""  # gcloud's application_default_credentials.json (or a service account's key)
+    asc_issuer_id: str = ""
+    asc_key_id: str = ""
+    asc_key_path: str = ""  # the AuthKey_<id>.p8 file
+    asc_vendor_number: str = ""
+    asc_app_id: str = "6838253810"
+    # where docker-compose mounts the key folder (STORE_SECRETS_DIR); a key file is also looked for here by its name
+    store_secrets_mount: str = "/run/store-secrets"
+    store_import_interval_seconds: int = 6 * 3600
+    store_backfill_days: int = 90
+
     # game idea research (docs/ideas-spec.md): the studio folder the Claude run works in, where runs are written,
     # our games list, the Claude command line, and a contact for the research User-Agent (polite fetching)
     studio_path: str = str(ROOT / "studio")

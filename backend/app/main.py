@@ -12,7 +12,7 @@ from . import clock, errors
 from .config import get_settings, production_problems
 from .db import SessionLocal
 from .routers import analytics as analytics_router, applications, audit, auth, brands, campaigns, creatives, hub, media, research, runtime, studio
-from .services import analytics
+from .services import analytics, stores
 from .services.runtime import reconcile_all
 
 log = logging.getLogger("adforge")
@@ -60,6 +60,22 @@ async def _prune_loop():
         await asyncio.sleep(get_settings().analytics_prune_interval_seconds)
 
 
+def _store_import_once() -> None:
+    with SessionLocal() as db:
+        stores.import_all(db, clock.now())
+
+
+async def _store_loop():
+    """Store downloads: a minute after startup, then every few hours, from each store that is set up."""
+    await asyncio.sleep(60)
+    while True:
+        try:
+            await run_in_threadpool(_store_import_once)
+        except Exception:  # noqa: BLE001  (keep the loop alive; the next tick retries)
+            log.exception("store import failed")
+        await asyncio.sleep(get_settings().store_import_interval_seconds)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     s = get_settings()
@@ -67,7 +83,7 @@ async def lifespan(_: FastAPI):
         raise RuntimeError("AdForge will not start in production: " + "; ".join(problems))
     with SessionLocal() as db:
         reconcile_all(db, clock.now())
-    tasks = [asyncio.create_task(_reconcile_loop()), asyncio.create_task(_prune_loop())]
+    tasks = [asyncio.create_task(_reconcile_loop()), asyncio.create_task(_prune_loop()), asyncio.create_task(_store_loop())]
     yield
     for task in tasks:
         task.cancel()

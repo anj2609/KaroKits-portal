@@ -115,11 +115,11 @@ export function DataTable<T extends Record<string, any>>({ cols, rows, hiddenTex
 /** Tabs across the analytics pages. */
 export function AnalyticsTabs() {
   const path = usePathname();
-  const tabs = [{ href: "/analytics", label: "Games" }, { href: "/analytics/audience", label: "Audience" }];
+  const tabs = [{ href: "/analytics", label: "Games" }, { href: "/analytics/audience", label: "Audience" }, { href: "/analytics/stores", label: "Store downloads" }];
   return (
     <div className="mb-5 flex gap-1 border-b border-line print:hidden">
       {tabs.map((t) => {
-        const on = t.href === "/analytics" ? path !== "/analytics/audience" : path === t.href;
+        const on = t.href === "/analytics" ? !tabs.some((o) => o.href !== "/analytics" && path === o.href) : path === t.href;
         return <Link key={t.href} href={t.href} className={cx("-mb-px border-b-2 px-3 py-2 text-sm font-medium", on ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink")}>{t.label}</Link>;
       })}
     </div>
