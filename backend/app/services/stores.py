@@ -142,7 +142,8 @@ def play_rows(text: str) -> list[tuple[date, str, dict]]:
             day = date.fromisoformat((row.get("date") or "").strip())
         except ValueError:
             continue
-        counts = {"downloads": _first(row, "daily user installs", "daily device installs", "install events"),
+        # device installs, as Play Console's "Downloads" counts them (one person on two phones is two)
+        counts = {"downloads": _first(row, "daily device installs", "install events", "daily user installs"),
                   "uninstalls": _first(row, "daily user uninstalls", "daily device uninstalls", "uninstall events"),
                   "updates": _first(row, "daily device upgrades", "update events"),
                   "active_devices": _first(row, "active device installs")}

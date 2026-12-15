@@ -62,9 +62,9 @@ def test_es256_token_verifies_and_carries_apple_claims(configured):
     assert store_keys.es256_verify(f"{head}.{claims}".encode(), pad(sig), store_keys.public_point(d))
 
 
-def test_play_report_is_read_in_utf16_with_user_installs():
+def test_play_report_is_read_in_utf16_counting_devices_like_play_console():
     rows = stores.play_rows(stores.decode_report(PLAY_OVERVIEW))
-    assert rows[0] == (date(2029, 12, 30), "", {"downloads": 10, "uninstalls": 2, "updates": 0, "active_devices": 35})
+    assert rows[0] == (date(2029, 12, 30), "", {"downloads": 12, "uninstalls": 2, "updates": 0, "active_devices": 35})
 
 
 def test_apple_counts_only_our_app_by_kind():
@@ -102,8 +102,8 @@ def test_import_both_stores_and_report(configured, monkeypatch, client, viewer, 
 
     rep = client.get("/api/v1/admin/analytics/stores?from=2029-12-29&to=2029-12-31", headers=viewer).json()
     play, apple = rep["stores"]
-    assert play["totals"]["downloads"] == 17 and play["totals"]["uninstalls"] == 2 and play["active_devices"] == 41
-    assert [d["downloads"] for d in play["daily"]] == [None, 10, 7]
+    assert play["totals"]["downloads"] == 19 and play["totals"]["uninstalls"] == 2 and play["active_devices"] == 41
+    assert [d["downloads"] for d in play["daily"]] == [None, 12, 7]
     assert play["countries"][0] == {"country": "IN", "downloads": 15}
     assert apple["totals"]["downloads"] == 4 and apple["totals"]["redownloads"] == 1 and apple["totals"]["uninstalls"] is None
     assert [d["downloads"] for d in apple["daily"]] == [0, 0, 4]  # a day with no sales is a real 0

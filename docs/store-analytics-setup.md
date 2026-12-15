@@ -169,6 +169,6 @@ What is shown:
 
 | | Google Play | App Store |
 |---|---|---|
-| Downloads | Daily user installs | First-time downloads (units of product types 1, 1F, 1T, F1) |
+| Downloads | Daily device installs (as Play Console counts them) | First-time downloads (units of product types 1, 1F, 1T, F1) |
 | Also | Uninstalls, active devices, updates | Redownloads, updates |
 | By country | Yes | Yes |

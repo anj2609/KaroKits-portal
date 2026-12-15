@@ -95,7 +95,7 @@ export default function StoreDownloadsPage() {
             <>
               <KpiGrid cols="sm:grid-cols-3 lg:grid-cols-6">
                 <Kpi label="Downloads, both stores" value={full(both)} hint="first-time installs in this period" />
-                <Kpi label="Google Play downloads" value={full(play?.totals.downloads)} hint="new users who installed" />
+                <Kpi label="Google Play downloads" value={full(play?.totals.downloads)} hint="new devices, as Play Console counts them" />
                 <Kpi label="App Store downloads" value={full(apple?.totals.downloads)} hint="first-time downloads" />
                 <Kpi label="Play uninstalls" value={full(play?.totals.uninstalls)} />
                 <Kpi label="Play active devices" value={full(play?.active_devices)} hint="devices that have it installed now" />
